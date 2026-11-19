@@ -34,7 +34,7 @@ Vajalik on Node.js 22.18 või uuem.
 
 ```bash
 npm install
-cp .env.example .env.local   # väärtused lisanduvad koos Supabase'iga (#3)
+cp .env.example .env.local   # täida väärtused, vt "Supabase"
 npm run dev
 ```
 
@@ -42,10 +42,24 @@ Rakendus avaneb aadressil <http://localhost:3000>.
 
 `.env.local` on `.gitignore`-is. Ära pane võtmeid reposse.
 
+### Supabase
+
+Andmebaasi skeem on migratsioonidena kaustas `supabase/migrations/`. Supabase CLI tuleb `npm install`-iga kaasa (`npx supabase ...`).
+
+Vali üks kahest:
+
+- **Ühine dev-projekt:** URL ja anon/publishable võti on Supabase'i lehel Project Settings → API Keys. Kirjuta need `.env.local`-isse. Võtit küsi tiimi vestlusest, see ei käi reposse.
+- **Lokaalne Supabase** (vajab Dockerit): `npm run db:start` käivitab andmebaasi ja rakendab migratsioonid. Käsk näitab lõpus URL-i ja publishable võtit, need lähevad `.env.local`-isse. `npx supabase db reset` loob skeemi nullist uuesti.
+
+Uus skeemimuudatus: `npx supabase migration new <nimi>`, kirjuta SQL loodud faili, siis `npx supabase db reset` (lokaalne) ja pärast mergimist `npx supabase db push` (ühine projekt).
+
+**Tabel `loans`:** üks rida on üks välja laenatud asi (`item`, `borrower`, `lent_on`, `returned_at`). `returned_at = null` tähendab, et asi on veel väljas. RLS lubab igal kasutajal näha ja muuta ainult oma ridu. Sisselogimata külastaja ei pääse tabelile üldse ligi. Kuupäev `lent_on` on Eesti aja järgi.
+
 ### Käsud
 
 ```bash
-npm test        # testid (node:test, kaust test/)
+npm test          # testid (node:test, kaust test/)
+npm run test:db   # andmebaasi testid (pgTAP, supabase/tests/), vajab npm run db:start
 npm run lint
 npm run build
 ```
