@@ -2,7 +2,8 @@
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  padding: 20px 16px 48px;
+  /* All on ruumi "Võta tagasi" teatele, et see viimast rida ei kataks. */
+  padding: 20px 16px 96px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -173,12 +174,97 @@
   overflow-wrap: anywhere;
 }
 
+.meta {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 .days {
-  flex-shrink: 0;
-  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* Piisavalt suur sõrmele, aga teisejärguline, et seda kogemata ei vajutataks. */
+.returnButton {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.returnButton:hover {
+  border-color: var(--muted);
+}
+
+.returnButton:focus-visible,
+.snackbarButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.returnButton:disabled,
+.snackbarButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* "Võta tagasi" teade ekraani all, pöidla ulatuses. */
+.snackbarSlot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.snackbar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 448px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  color: var(--snackbar-fg);
+  background: var(--snackbar-bg);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+/* Kuni 2 rida, et pika nimega teade ei kataks viimast rida. */
+.snackbarText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.snackbarButton {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--snackbar-action);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .daysLong {
