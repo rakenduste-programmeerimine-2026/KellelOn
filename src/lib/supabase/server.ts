@@ -17,6 +17,7 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
       getAll() {
         return cookieStore.getAll();
       },
+      // Cache-päiseid (teine argument) pole vaja: server actioni vastuseid ei cache'ita.
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {

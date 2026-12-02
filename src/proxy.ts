@@ -5,6 +5,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabaseEnv } from "./lib/supabase/env.ts";
+import { hasSupabaseSessionCookie } from "./lib/supabase/session.ts";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -12,8 +13,7 @@ export async function proxy(request: NextRequest) {
   const env = readSupabaseEnv();
   // Mock (ilma Supabase'ita) või külastaja, kellel sessiooni veel pole: midagi värskendada pole.
   // Anonüümne kasutaja luuakse alles esimesel lisamisel.
-  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
-  if (!env || !hasSession) return response;
+  if (!env || !hasSupabaseSessionCookie(request.cookies.getAll())) return response;
 
   const supabase = createServerClient(env.url, env.key, {
     cookies: {

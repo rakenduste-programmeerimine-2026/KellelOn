@@ -1,8 +1,14 @@
 // #4: Supabase'i seaded ja anonüümne sessioon.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readSupabaseEnv } from "../src/lib/supabase/env.ts";
-import { getOrCreateUserId, getUserId, SESSION_ERROR } from "../src/lib/supabase/session.ts";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import { dataBackend, readSupabaseEnv } from "../src/lib/supabase/env.ts";
+import {
+  getOrCreateUserId,
+  getUserId,
+  hasSupabaseSessionCookie,
+  SESSION_ERROR,
+} from "../src/lib/supabase/session.ts";
 
 test("ilma muutujateta (või tühjade muutujatega) on Supabase seadistamata: mock", () => {
   assert.equal(readSupabaseEnv({}), null);
@@ -20,11 +26,43 @@ test("mõlema muutujaga on Supabase seadistatud", () => {
   );
 });
 
+const URL_KEY = { NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "võti" };
+
+test("dataBackend: arenduses ilma muutujateta mock, tootmises viga (mitte vaikne mock)", (t) => {
+  t.mock.method(console, "warn", () => {});
+  assert.equal(dataBackend({ ...URL_KEY, NODE_ENV: "production" }), "supabase");
+  assert.equal(dataBackend({ ...URL_KEY, NODE_ENV: "development" }), "supabase");
+  assert.equal(dataBackend({ NODE_ENV: "development" }), "mock");
+  assert.equal(dataBackend({ NODE_ENV: "test" }), "mock");
+  assert.equal(dataBackend({ NODE_ENV: "production" }), "missing");
+  assert.equal(dataBackend({ NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NODE_ENV: "production" }), "missing");
+});
+
+test("dataBackend: poolik seadistus annab hoiatuse", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  dataBackend({ NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NODE_ENV: "development" });
+  assert.equal(warn.mock.callCount(), 1);
+  dataBackend({ NODE_ENV: "development" });
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test("hasSupabaseSessionCookie: ainult Supabase'i auth-küpsis (ka tükeldatud)", () => {
+  assert.ok(hasSupabaseSessionCookie([{ name: "sb-abc-auth-token" }]));
+  assert.ok(hasSupabaseSessionCookie([{ name: "teema" }, { name: "sb-abc-auth-token.0" }]));
+  assert.ok(!hasSupabaseSessionCookie([]));
+  assert.ok(!hasSupabaseSessionCookie([{ name: "sb-muu" }, { name: "auth-token" }]));
+});
+
+type ClaimsResult =
+  | { data: { claims: { sub: string } }; error: null }
+  | { data: null; error: Error | null };
+
 // Võlts auth: loendab, mitu anonüümset kasutajat luuakse.
-function fakeAuth(opts: { sub?: string; signInFails?: boolean }) {
+function fakeAuth(opts: { sub?: string; claimsError?: Error; signInFails?: boolean }) {
   const calls = { signIn: 0 };
   const auth = {
-    async getClaims() {
+    async getClaims(): Promise<ClaimsResult> {
+      if (opts.claimsError) return { data: null, error: opts.claimsError };
       return opts.sub
         ? { data: { claims: { sub: opts.sub } }, error: null }
         : { data: null, error: null };
@@ -40,10 +78,29 @@ function fakeAuth(opts: { sub?: string; signInFails?: boolean }) {
   return { auth: auth as unknown as Parameters<typeof getUserId>[0], calls };
 }
 
-test("getUserId: sessioonita kasutajat ei looda", async () => {
+test("getUserId: sessioonita tagastab null ega loo kasutajat", async () => {
   const { auth, calls } = fakeAuth({});
-  assert.equal(await getUserId(auth), null);
+  assert.deepEqual(await getUserId(auth), { ok: true, data: null });
   assert.equal(calls.signIn, 0);
+});
+
+test("getUserId: ajutine võrguviga on viga, mitte 'sessiooni pole'", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { auth } = fakeAuth({ claimsError: new AuthRetryableFetchError("network", 0) });
+  assert.deepEqual(await getUserId(auth), { ok: false, error: SESSION_ERROR });
+});
+
+test("getOrCreateUserId: ajutise vea korral uut kasutajat EI looda (vana sessioon jääb alles)", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { auth, calls } = fakeAuth({ claimsError: new AuthRetryableFetchError("network", 0) });
+  assert.deepEqual(await getOrCreateUserId(auth), { ok: false, error: SESSION_ERROR });
+  assert.equal(calls.signIn, 0);
+});
+
+test("getOrCreateUserId: lõplikult kehtetu sessiooni korral luuakse uus kasutaja", async () => {
+  const { auth, calls } = fakeAuth({ claimsError: new AuthApiError("Invalid Refresh Token", 400, "refresh_token_not_found") });
+  assert.deepEqual(await getOrCreateUserId(auth), { ok: true, data: "uus-anonüümne" });
+  assert.equal(calls.signIn, 1);
 });
 
 test("getOrCreateUserId: olemasoleva sessiooniga uut kasutajat ei looda", async () => {
