@@ -2,6 +2,8 @@
 
 Rakendus noortele, kes laenavad sõpradele tihti asju (mängud, laadijad, riided, raamatud, tööriistad). Avamisel on kohe näha, mis on välja laenatud, kellele ja kui kaua see juba väljas on.
 
+**Avalik URL:** <https://kellelon.vercel.app>
+
 ## Probleem
 
 - **Kasutaja:** noor, kes laenab sõpradele asju mitu korda kuus. Ta on meie päris kontakt (nimi ja kontakt on õpetajal eraldi).
@@ -65,6 +67,18 @@ npm run test:db   # andmebaasi testid (pgTAP, supabase/tests/), vajab npm run db
 npm run lint
 npm run build
 ```
+
+## Avaldamine (Vercel)
+
+Rakendus on Verceli projektis `kellelon`, avalik URL on <https://kellelon.vercel.app>.
+
+- Keskkonnamuutujad `NEXT_PUBLIC_SUPABASE_URL` ja `NEXT_PUBLIC_SUPABASE_ANON_KEY` on Vercelis seatud nii Production kui ka Preview jaoks. Kasutusel on ainult publishable võti. `service_role` võtit rakendus ei kasuta ja see ei ole Vercelis.
+- Vercel pole GitHubiga ühendatud: kursuse organisatsioonis pole Verceli GitHubi rakendust ja selle lubamiseks on vaja admin-õigust. Pärast mergimist avaldab projekti omanik (Maiko) `main`-i käsitsi:
+  ```bash
+  git checkout main && git pull
+  npx vercel deploy --prod
+  ```
+  Avalda puhtast `main`-ist ilma kohalike muudatusteta.
 
 ## Töövoog
 
