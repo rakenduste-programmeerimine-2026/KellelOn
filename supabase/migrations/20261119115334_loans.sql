@@ -14,10 +14,9 @@ create table public.loans (
   -- Samad reeglid mis rakenduse valideerimises (#2). Väärtus peab olema juba trimmitud.
   constraint loans_item_length check (item = btrim(item) and char_length(item) between 1 and 80),
   constraint loans_borrower_length check (borrower = btrim(borrower) and char_length(borrower) between 1 and 50),
-  -- Mitte tulevikus (Eesti aja järgi) ega ilmselgelt vale aasta.
-  constraint loans_lent_on_range check (
-    lent_on >= date '2000-01-01'
-    and lent_on <= (now() at time zone 'Europe/Tallinn')::date
+  -- Mitte tulevikus (Eesti aja järgi), sama reegel mis valideerimises.
+  constraint loans_lent_on_not_future check (
+    lent_on <= (now() at time zone 'Europe/Tallinn')::date
   )
 );
 

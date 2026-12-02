@@ -1,7 +1,7 @@
 -- #3: tabeli loans RLS ja piirangud. Käivita: npm run test:db (vajab npx supabase start).
 -- Iga fail jookseb transaktsioonis, mis lõpus tagasi keeratakse.
 begin;
-select plan(16);
+select plan(22);
 
 -- Kaks kasutajat (nagu kaks anonüümset seadet)
 insert into auth.users (id) values
@@ -42,10 +42,34 @@ select throws_ok($$ insert into public.loans (item, borrower) values (repeat('a'
   '23514', null, 'üle 80 märgi asi lükatakse tagasi');
 select throws_ok($$ insert into public.loans (item, borrower) values ('Mäng', repeat('b', 51)) $$,
   '23514', null, 'üle 50 märgi laenaja lükatakse tagasi');
+select throws_ok($$ insert into public.loans (item, borrower) values ('Mäng', '') $$,
+  '23514', null, 'tühi laenaja lükatakse tagasi');
+select throws_ok($$ insert into public.loans (item, borrower) values ('Mäng', ' Karl ') $$,
+  '23514', null, 'trimmimata laenaja lükatakse tagasi');
+-- Piirid ise on lubatud (kui piirang oleks kogemata 79/49, kukuks see läbi)
+select lives_ok($$ insert into public.loans (item, borrower) values (repeat('a', 80), 'Piir') $$,
+  '80 märgi asi on lubatud');
+select lives_ok($$ insert into public.loans (item, borrower) values ('Piir', repeat('b', 50)) $$,
+  '50 märgi laenaja on lubatud');
+delete from public.loans where item = repeat('a', 80) or borrower = repeat('b', 50);
 select throws_ok(
   $$ insert into public.loans (item, borrower, lent_on)
      values ('Mäng', 'Karl', (now() at time zone 'Europe/Tallinn')::date + 1) $$,
   '23514', null, 'tulevikukuupäev lükatakse tagasi');
+
+-- Eesti ajavöönd: kontrollitakse avaldist, sest kellaajast sõltuv test läbiks
+-- päeval ka siis, kui keegi paneks tagasi current_date (UTC, päev vahetuks 02:00).
+select matches(
+  (select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d
+     join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+    where d.adrelid = 'public.loans'::regclass and a.attname = 'lent_on'),
+  'Europe/Tallinn',
+  'lent_on vaikeväärtus arvestab Eesti aega');
+select matches(
+  (select pg_get_constraintdef(oid) from pg_constraint
+    where conname = 'loans_lent_on_not_future'),
+  'Europe/Tallinn',
+  'tulevikukuupäeva piirang arvestab Eesti aega');
 
 -- Kasutaja B
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);

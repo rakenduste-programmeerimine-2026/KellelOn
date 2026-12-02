@@ -51,6 +51,8 @@ Vali üks kahest:
 - **Ühine dev-projekt:** URL ja anon/publishable võti on Supabase'i lehel Project Settings → API Keys. Kirjuta need `.env.local`-isse. Võtit küsi tiimi vestlusest, see ei käi reposse.
 - **Lokaalne Supabase** (vajab Dockerit): `npm run db:start` käivitab andmebaasi ja rakendab migratsioonid. Käsk näitab lõpus URL-i ja publishable võtit, need lähevad `.env.local`-isse. `npx supabase db reset` loob skeemi nullist uuesti.
 
+Ühises projektis peab olema sisse lülitatud anonüümne sisselogimine (Dashboard → Authentication → Sign In / Providers → Allow anonymous sign-ins). Lokaalselt teeb seda `supabase/config.toml`. Ühise projektiga sidumiseks käivita üks kord `npx supabase login` ja `npx supabase link --project-ref <ref>`.
+
 Uus skeemimuudatus: `npx supabase migration new <nimi>`, kirjuta SQL loodud faili, siis `npx supabase db reset` (lokaalne) ja pärast mergimist `npx supabase db push` (ühine projekt).
 
 **Tabel `loans`:** üks rida on üks välja laenatud asi (`item`, `borrower`, `lent_on`, `returned_at`). `returned_at = null` tähendab, et asi on veel väljas. RLS lubab igal kasutajal näha ja muuta ainult oma ridu. Sisselogimata külastaja ei pääse tabelile üldse ligi. Kuupäev `lent_on` on Eesti aja järgi.
