@@ -61,6 +61,14 @@ npm run build
 
 Täpsemad reeglid on failis [AGENTS.md](AGENTS.md).
 
+## Sisselogimine ja piirangud
+
+Kontosid ja registreerimist pole, sest lisamine peab võtma paar sekundit (#4). Esimesel lisamisel saab seade **anonüümse Supabase'i kasutaja**, mille sessioon hoitakse brauseri küpsistes. Iga brauser on eraldi kasutaja ja näeb ainult oma asju (RLS).
+
+- **Piirang:** kui brauser kustutab küpsised (või avad rakenduse teises brauseris või seadmes), pole varem lisatud asjad enam nähtavad.
+- Anonüümseid sisselogimisi on Supabase'is vaikimisi kuni 30 tunnis ühe IP kohta. Kui palju inimesi proovib korraga sama võrgu (nt kooli Wi-Fi) kaudu, võib piir täis saada. Vajadusel tõsta seda Dashboardis (Authentication → Rate Limits).
+- Arenduses ilma `.env.local`-ita (Supabase seadistamata) töötab rakendus mälus hoitava mockiga. Andmed on kõigile ühised ja kaovad serveri taaskäivitamisel. Tootmises (`next start`, Vercel) mocki ei kasutata, seal peavad muutujad olemas olema.
+
 ## Projekti seis (Projekt 2)
 
 Kursuse nõuded on failis [SPEC.md](SPEC.md). Tiimi tööreeglid on failis [AGENTS.md](AGENTS.md).
