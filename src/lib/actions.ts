@@ -10,35 +10,24 @@ import { createMockStore, type MockStore } from "./mock-store.ts";
 import * as db from "./db-store.ts";
 import { dataBackend } from "./supabase/env.ts";
 import { createSupabaseServerClient } from "./supabase/server.ts";
-
-const CONFIG_ERROR = "Rakendus pole praegu kasutatav. Proovi hiljem uuesti.";
+import { runAction } from "./run-action.ts";
 
 // globalThis-is, et arendusserveri kuumlaadimine andmeid ära ei kustutaks.
 const g = globalThis as typeof globalThis & { __kellelonMock?: MockStore };
-function mockStore(): MockStore {
-  return (g.__kellelonMock ??= createMockStore());
-}
 
-async function run<T>(
+function run<T>(
   name: string,
   viaMock: (store: MockStore) => Result<T>,
   viaDb: (supabase: SupabaseClient) => Promise<Result<T>>,
 ): Promise<Result<T>> {
-  const backend = dataBackend();
-  if (backend === "mock") return viaMock(mockStore());
-
-  const supabase = backend === "supabase" ? await createSupabaseServerClient() : null;
-  if (!supabase) {
-    console.error(`${name}: Supabase'i keskkonnamuutujad puuduvad`);
-    return { ok: false, error: CONFIG_ERROR };
-  }
-  try {
-    return await viaDb(supabase);
-  } catch (e) {
-    // Nt võrguviga: tehniline põhjus logisse, kasutajale üldine teade.
-    console.error(`${name} viskas erindi:`, e);
-    return { ok: false, error: db.DB_ERROR };
-  }
+  return runAction({
+    name,
+    backend: dataBackend(),
+    getMock: () => (g.__kellelonMock ??= createMockStore()),
+    getClient: createSupabaseServerClient,
+    viaMock,
+    viaDb,
+  });
 }
 
 // Pärast muutmist renderdatakse avaleht uuesti, et serverikomponendis loetud nimekiri ei jääks vanaks.

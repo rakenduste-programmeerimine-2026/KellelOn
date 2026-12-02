@@ -165,6 +165,21 @@ test("undoReturned: muudab ainult oma tagastatud asja tagasi tagastamata", async
   assert.deepEqual(call(calls, "not"), [["returned_at", "is", null]]);
 });
 
+test("undoReturned: võõras või juba tagastamata asi (0 rida muudetud) annab vea", async () => {
+  const { supabase } = fakeSupabase({ sub: ME, result: { data: [], error: null } });
+  assert.deepEqual(await undoReturned(supabase, LOAN_ID), { ok: false, error: NOT_FOUND });
+});
+
+test("undoReturned: vigane id või sessiooni puudumine ei jõua andmebaasini", async () => {
+  const withSession = fakeSupabase({ sub: ME });
+  assert.deepEqual(await undoReturned(withSession.supabase, "abc"), { ok: false, error: NOT_FOUND });
+  assert.equal(withSession.calls.length, 0);
+
+  const noSession = fakeSupabase({});
+  assert.deepEqual(await undoReturned(noSession.supabase, LOAN_ID), { ok: false, error: NOT_FOUND });
+  assert.equal(noSession.calls.length, 0);
+});
+
 test("andmebaasi viga: kasutajale üldine eestikeelne teade, detailid ainult logisse", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   const secret = { code: "42501", message: 'permission denied for table loans' };
@@ -173,8 +188,9 @@ test("andmebaasi viga: kasutajale üldine eestikeelne teade, detailid ainult log
     await listOpenLoans(supabase),
     await addLoan(supabase, { item: "Mäng", borrower: "Jaan" }, NOW),
     await markReturned(supabase, LOAN_ID, NOW),
+    await undoReturned(supabase, LOAN_ID),
   ]) {
     assert.deepEqual(r, { ok: false, error: DB_ERROR });
   }
-  assert.equal(log.mock.callCount(), 3);
+  assert.equal(log.mock.callCount(), 4);
 });

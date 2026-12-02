@@ -6,8 +6,9 @@ import type { Loan, Result } from "./types.ts";
 import { isValidLoanId, validateLoanInput } from "./validate.ts";
 import { NOT_FOUND } from "./mock-store.ts";
 import { getOrCreateUserId, getUserId } from "./supabase/session.ts";
+import { DB_ERROR } from "./run-action.ts";
 
-export const DB_ERROR = "Midagi läks valesti. Proovi uuesti.";
+export { DB_ERROR };
 
 const COLUMNS = "id, item, borrower, lent_on, returned_at";
 
