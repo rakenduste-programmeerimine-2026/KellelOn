@@ -244,9 +244,14 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 }
 
+/* Kuni 2 rida, et pika nimega teade ei kataks viimast rida. */
 .snackbarText {
   min-width: 0;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .snackbarButton {

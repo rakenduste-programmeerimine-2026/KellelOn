@@ -56,7 +56,8 @@ export function LoanList({ loans, today }: Props) {
           setError(result.error);
           return;
         }
-        setReturned({ id: loan.id, item: loan.item });
+        // Transitioni sees, et teade ilmuks koos värskendatud nimekirjaga.
+        startTransition(() => setReturned({ id: loan.id, item: loan.item }));
       } catch {
         setError(NETWORK_ERROR);
       }
@@ -65,15 +66,18 @@ export function LoanList({ loans, today }: Props) {
 
   function onUndo() {
     if (!returned || pending) return;
-    const { id } = returned;
+    const last = returned;
     setReturned(null);
     setError(null);
     startTransition(async () => {
       try {
-        const result = await undoReturned(id);
+        const result = await undoReturned(last.id);
         if (!result.ok) setError(result.error);
       } catch {
+        // Võrguviga: "Võta tagasi" tuleb tagasi, et saaks uuesti proovida.
+        // Muidu kaoks kogemata tagastatud asi nimekirjast jäädavalt.
         setError(NETWORK_ERROR);
+        startTransition(() => setReturned(last));
       }
     });
   }
@@ -170,7 +174,7 @@ export function LoanList({ loans, today }: Props) {
                   type="button"
                   onClick={() => onReturn(loan)}
                   disabled={pending}
-                  aria-label={`Tagastatud: ${loan.item}`}
+                  aria-label={`Tagastatud: ${loan.item} (${loan.borrower})`}
                 >
                   Tagastatud
                 </button>
