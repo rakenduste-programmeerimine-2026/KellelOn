@@ -22,19 +22,25 @@ function toLoan(l: StoredLoan): Loan {
 
 export function createMockStore() {
   const loans = new Map<string, StoredLoan>();
+  const byRequestId = new Map<string, StoredLoan>(); // #27: sama võtmega teist rida ei looda
   let seq = 0;
 
   return {
     addLoan(input: unknown, now: Date = new Date()): Result<Loan> {
       const valid = validateLoanInput(input, now);
       if (!valid.ok) return valid;
+      const { requestId, ...fields } = valid.data;
+      const existing = requestId ? byRequestId.get(requestId) : undefined;
+      if (existing) return { ok: true, data: toLoan(existing) };
+
       const loan: StoredLoan = {
         id: crypto.randomUUID(),
-        ...valid.data,
+        ...fields,
         returnedAt: null,
         seq: seq++,
       };
       loans.set(loan.id, loan);
+      if (requestId) byRequestId.set(requestId, loan);
       return { ok: true, data: toLoan(loan) };
     },
 

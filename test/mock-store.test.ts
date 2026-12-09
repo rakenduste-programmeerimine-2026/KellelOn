@@ -76,3 +76,39 @@ test("tagastatud objekti muutmine ei muuda hoidla andmeid", () => {
   assert.ok(r.ok);
   assert.equal(r.data[0].item, "Mäng");
 });
+
+// #27: topeltvajutus ja korduskatse
+const REQUEST_ID = "9b2c6f1e-3d4a-4c5b-8e7f-0a1b2c3d4e5f";
+
+test("sama võtmega teine addLoan uut rida ei loo ja tagastab sama asja", () => {
+  const store = createMockStore();
+  const first = store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, NOW);
+  const second = store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, NOW);
+  assert.ok(first.ok && second.ok);
+  assert.deepEqual(second.data, first.data);
+  const r = store.listOpenLoans();
+  assert.ok(r.ok);
+  assert.equal(r.data.length, 1);
+});
+
+test("eri võtmega või võtmeta lisamised on eraldi asjad", () => {
+  const store = createMockStore();
+  assert.ok(store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, NOW).ok);
+  assert.ok(store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: "0f1e2d3c-4b5a-4968-8776-655443322110" }, NOW).ok);
+  assert.ok(store.addLoan({ item: "Mäng", borrower: "Jaan" }, NOW).ok);
+  assert.ok(store.addLoan({ item: "Mäng", borrower: "Jaan" }, NOW).ok);
+  const r = store.listOpenLoans();
+  assert.ok(r.ok);
+  assert.equal(r.data.length, 4);
+});
+
+test("tagastatud asja võtmega kordus ei too asja uuesti nimekirja", () => {
+  const store = createMockStore();
+  const first = store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, NOW);
+  assert.ok(first.ok);
+  assert.ok(store.markReturned(first.data.id, NOW).ok);
+  const again = store.addLoan({ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, NOW);
+  assert.ok(again.ok);
+  assert.equal(again.data.id, first.data.id);
+  assert.deepEqual(store.listOpenLoans(), { ok: true, data: [] });
+});

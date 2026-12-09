@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { addLoan } from "@/lib/actions";
-import { validateLoanInput } from "@/lib/validate";
+import { newRequestId, validateLoanInput } from "@/lib/validate";
 import { lentOnToSend } from "@/lib/loan-view";
 import styles from "./loans.module.css";
 
@@ -32,12 +32,21 @@ export function AddLoanForm({ today, borrowers }: Props) {
   const [pending, startTransition] = useTransition();
   const itemRef = useRef<HTMLInputElement>(null);
   const borrowerRef = useRef<HTMLInputElement>(null);
+  // #27: ühe lisamise võti. Jääb samaks ka pärast viga, et korduskatse ei looks teist rida,
+  // kui esimene jõudis serverisse, aga vastus jäi tulemata. Uus võti alles pärast õnnestumist.
+  const requestIdRef = useRef<string | null>(null);
   const listId = useId();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const input = { item, borrower, lentOn: lentOnToSend(pickedDate, today) };
+    requestIdRef.current ??= newRequestId();
+    const input = {
+      item,
+      borrower,
+      lentOn: lentOnToSend(pickedDate, today),
+      requestId: requestIdRef.current,
+    };
 
     // Sama valideerimine mis serveris: vea korral ei pea serverini minema.
     const valid = validateLoanInput(input);
@@ -62,6 +71,7 @@ export function AddLoanForm({ today, borrowers }: Props) {
         setAdded(null);
         return;
       }
+      requestIdRef.current = null; // järgmine lisamine on uus asi
       setError(null);
       setAdded(`Lisatud: ${result.data.item} (${result.data.borrower})`);
       setItem("");

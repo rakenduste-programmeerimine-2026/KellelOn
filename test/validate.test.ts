@@ -1,7 +1,7 @@
 // #2: valideerimine (sama fail kasutab vorm ja server).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isValidLoanId, validateLoanInput } from "../src/lib/validate.ts";
+import { isValidLoanId, newRequestId, REQUEST_ID_ERROR, validateLoanInput } from "../src/lib/validate.ts";
 import { isValidDateString, todayInTallinn } from "../src/lib/dates.ts";
 
 // 2. detsember 2026 kell 12:00 Eesti aja järgi (UTC+2)
@@ -88,4 +88,32 @@ test("isValidLoanId lubab ainult uuid-d", () => {
   for (const id of ["", "1", "3f2504e0-4f89-11d3-9a0c-0305e82c330", "'; drop table loans; --", null, 7]) {
     assert.ok(!isValidLoanId(id), String(id));
   }
+});
+
+// #27: lisamise võti
+test("lisamise võti on valikuline, olemasolul peab olema uuid", () => {
+  const base = { item: "Mäng", borrower: "Jaan" };
+  for (const requestId of [undefined, null]) {
+    const r = validateLoanInput({ ...base, requestId }, NOW);
+    assert.ok(r.ok);
+    assert.equal("requestId" in r.data, false);
+  }
+  for (const requestId of ["", "abc", "1 or 1=1", 42, {}]) {
+    assert.equal(error({ ...base, requestId }), REQUEST_ID_ERROR);
+  }
+});
+
+test("lisamise võti läbib väiketähtedena (Postgres tagastab uuid väiketähtedega)", () => {
+  const r = validateLoanInput({ item: "Mäng", borrower: "Jaan", requestId: "9B2C6F1E-3D4A-4C5B-8E7F-0A1B2C3D4E5F" }, NOW);
+  assert.ok(r.ok);
+  assert.equal(r.data.requestId, "9b2c6f1e-3d4a-4c5b-8e7f-0a1b2c3d4e5f");
+});
+
+test("newRequestId annab uuid, ka ilma crypto.randomUUID-ta (http kohtvõrgus)", () => {
+  const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.ok(isValidLoanId(newRequestId()));
+  const withoutRandomUUID = { getRandomValues: (a: Uint8Array) => crypto.getRandomValues(a) };
+  const ids = new Set(Array.from({ length: 50 }, () => newRequestId(withoutRandomUUID)));
+  assert.equal(ids.size, 50);
+  for (const id of ids) assert.match(id, V4);
 });

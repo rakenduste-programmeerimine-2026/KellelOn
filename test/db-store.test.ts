@@ -29,15 +29,20 @@ const ROW: LoanRow = {
 
 type Call = [string, ...unknown[]];
 
+type QueryResult = { data: unknown; error: unknown };
+
 function fakeSupabase(opts: {
   sub?: string;
-  result?: { data: unknown; error: unknown };
+  result?: QueryResult;
+  /** Iga järgmine päring saab järgmise tulemuse (nt insert ja siis select). */
+  results?: QueryResult[];
   claimsError?: Error;
   signInFails?: boolean;
 }) {
   const calls: Call[] = [];
   const auth = { signIn: 0 };
   const result = opts.result ?? { data: [], error: null };
+  const queue = opts.results ? [...opts.results] : null;
 
   const builder: Record<string, unknown> = {};
   for (const m of ["insert", "update", "select", "eq", "is", "not", "order", "single", "overrideTypes"]) {
@@ -46,7 +51,7 @@ function fakeSupabase(opts: {
       return builder;
     };
   }
-  builder.then = (resolve: (v: unknown) => void) => resolve(result);
+  builder.then = (resolve: (v: unknown) => void) => resolve(queue ? queue.shift() : result);
 
   const client = {
     auth: {
@@ -225,4 +230,53 @@ test("listOpenLoans: ajutine sessiooniviga annab vea, mitte tühja nimekirja", a
   const r = await listOpenLoans(supabase);
   assert.deepEqual(r, { ok: false, error: SESSION_ERROR });
   assert.deepEqual(calls, []);
+});
+
+// #27: topeltvajutus ja korduskatse
+const REQUEST_ID = "9b2c6f1e-3d4a-4c5b-8e7f-0a1b2c3d4e5f";
+
+test("addLoan: lisamise võti salvestatakse reale", async () => {
+  const { supabase, calls } = fakeSupabase({ sub: ME, result: { data: ROW, error: null } });
+  const r = await addLoan(supabase, { item: "Laadija", borrower: "Mari", lentOn: "2026-11-30", requestId: REQUEST_ID }, NOW);
+  assert.ok(r.ok);
+  assert.deepEqual(call(calls, "insert"), [
+    [{ owner_id: ME, item: "Laadija", borrower: "Mari", lent_on: "2026-11-30", request_id: REQUEST_ID }],
+  ]);
+});
+
+test("addLoan: sama võtmega kordus tagastab olemasoleva rea, teist rida ei looda", async () => {
+  const { supabase, calls } = fakeSupabase({
+    sub: ME,
+    results: [
+      { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } },
+      { data: ROW, error: null },
+    ],
+  });
+  const r = await addLoan(supabase, { item: "Laadija", borrower: "Mari", requestId: REQUEST_ID }, NOW);
+  assert.deepEqual(r, { ok: true, data: rowToLoan(ROW) });
+  assert.equal(call(calls, "insert").length, 1);
+  // Olemasolev rida otsitakse ainult oma ridade hulgast.
+  assert.deepEqual(call(calls, "eq"), [["owner_id", ME], ["request_id", REQUEST_ID]]);
+});
+
+test("addLoan: kui korduva võtme rida ei leita, tuleb üldine viga", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { supabase } = fakeSupabase({
+    sub: ME,
+    results: [
+      { data: null, error: { code: "23505", message: "duplicate key" } },
+      { data: null, error: { code: "PGRST116", message: "0 rows" } },
+    ],
+  });
+  const r = await addLoan(supabase, { item: "Laadija", borrower: "Mari", requestId: REQUEST_ID }, NOW);
+  assert.deepEqual(r, { ok: false, error: DB_ERROR });
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test("addLoan: vigane võti ei jõua andmebaasini ega loo kasutajat", async () => {
+  const { supabase, calls, auth } = fakeSupabase({});
+  const r = await addLoan(supabase, { item: "Mäng", borrower: "Jaan", requestId: "1; drop table" }, NOW);
+  assert.equal(r.ok, false);
+  assert.deepEqual(calls, []);
+  assert.equal(auth.signIn, 0);
 });
