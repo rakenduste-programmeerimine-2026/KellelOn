@@ -234,6 +234,11 @@ test("listOpenLoans: ajutine sessiooniviga annab vea, mitte tühja nimekirja", a
 
 // #27: topeltvajutus ja korduskatse
 const REQUEST_ID = "9b2c6f1e-3d4a-4c5b-8e7f-0a1b2c3d4e5f";
+// Nii näeb PostgREST-i viga välja, kui piirang loans_owner_request_unique ei lase rida lisada.
+const DUPLICATE_REQUEST = {
+  code: "23505",
+  message: 'duplicate key value violates unique constraint "loans_owner_request_unique"',
+};
 
 test("addLoan: lisamise võti salvestatakse reale", async () => {
   const { supabase, calls } = fakeSupabase({ sub: ME, result: { data: ROW, error: null } });
@@ -248,7 +253,7 @@ test("addLoan: sama võtmega kordus tagastab olemasoleva rea, teist rida ei lood
   const { supabase, calls } = fakeSupabase({
     sub: ME,
     results: [
-      { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } },
+      { data: null, error: DUPLICATE_REQUEST },
       { data: ROW, error: null },
     ],
   });
@@ -264,7 +269,7 @@ test("addLoan: kui korduva võtme rida ei leita, tuleb üldine viga", async (t) 
   const { supabase } = fakeSupabase({
     sub: ME,
     results: [
-      { data: null, error: { code: "23505", message: "duplicate key" } },
+      { data: null, error: DUPLICATE_REQUEST },
       { data: null, error: { code: "PGRST116", message: "0 rows" } },
     ],
   });
@@ -279,4 +284,19 @@ test("addLoan: vigane võti ei jõua andmebaasini ega loo kasutajat", async () =
   assert.equal(r.ok, false);
   assert.deepEqual(calls, []);
   assert.equal(auth.signIn, 0);
+});
+
+test("addLoan: muu unikaalsuse viga või võtmeta lisamine ei otsi olemasolevat rida", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const otherConstraint = { code: "23505", message: 'duplicate key value violates unique constraint "loans_pkey"' };
+  for (const [input, error] of [
+    [{ item: "Mäng", borrower: "Jaan", requestId: REQUEST_ID }, otherConstraint],
+    [{ item: "Mäng", borrower: "Jaan" }, DUPLICATE_REQUEST],
+  ] as const) {
+    const { supabase, calls } = fakeSupabase({ sub: ME, results: [{ data: null, error }] });
+    assert.deepEqual(await addLoan(supabase, input, NOW), { ok: false, error: DB_ERROR });
+    assert.equal(call(calls, "from").length, 1, "teist päringut ei tehta");
+  }
+  // Algne viga (piirangu nimega) jõuab logisse.
+  assert.match(String(log.mock.calls[0].arguments.join(" ")), /loans_pkey/);
 });

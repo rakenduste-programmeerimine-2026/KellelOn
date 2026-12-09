@@ -64,7 +64,8 @@ export async function addLoan(
 
   // #27: sama võtmega lisamine jõudis juba kohale (topeltvajutus või korduskatse pärast
   // võrguviga). Unikaalne piirang (owner_id, request_id) ei lasknud teist rida luua.
-  if (error?.code === UNIQUE_VIOLATION && requestId) {
+  // Muu unikaalsuse viga (nt tulevane piirang) läheb tavalise veana logisse.
+  if (requestId && error?.code === UNIQUE_VIOLATION && error.message?.includes(REQUEST_CONSTRAINT)) {
     return findByRequestId(supabase, user.data, requestId);
   }
   if (error || !data) return dbError("addLoan", error ?? {});
@@ -72,6 +73,7 @@ export async function addLoan(
 }
 
 const UNIQUE_VIOLATION = "23505";
+const REQUEST_CONSTRAINT = "loans_owner_request_unique"; // migratsioon 20261209214138
 
 async function findByRequestId(
   supabase: SupabaseClient,

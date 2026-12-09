@@ -11,7 +11,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { addLoan } from "@/lib/actions";
-import { newRequestId, validateLoanInput } from "@/lib/validate";
+import { validateLoanInput } from "@/lib/validate";
+import { afterResult, requestFor, type PendingRequest } from "@/lib/request-id";
 import { lentOnToSend } from "@/lib/loan-view";
 import styles from "./loans.module.css";
 
@@ -32,21 +33,15 @@ export function AddLoanForm({ today, borrowers }: Props) {
   const [pending, startTransition] = useTransition();
   const itemRef = useRef<HTMLInputElement>(null);
   const borrowerRef = useRef<HTMLInputElement>(null);
-  // #27: ühe lisamise võti. Jääb samaks ka pärast viga, et korduskatse ei looks teist rida,
-  // kui esimene jõudis serverisse, aga vastus jäi tulemata. Uus võti alles pärast õnnestumist.
-  const requestIdRef = useRef<string | null>(null);
+  // #27: lisamise võti. Sama sisuga korduskatse pärast viga saadab sama võtme, seega teist rida
+  // ei teki, kui esimene jõudis serverisse, aga vastus jäi tulemata. Vt src/lib/request-id.ts.
+  const pendingRequestRef = useRef<PendingRequest>(null);
   const listId = useId();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    requestIdRef.current ??= newRequestId();
-    const input = {
-      item,
-      borrower,
-      lentOn: lentOnToSend(pickedDate, today),
-      requestId: requestIdRef.current,
-    };
+    const input = { item, borrower, lentOn: lentOnToSend(pickedDate, today) };
 
     // Sama valideerimine mis serveris: vea korral ei pea serverini minema.
     const valid = validateLoanInput(input);
@@ -55,23 +50,25 @@ export function AddLoanForm({ today, borrowers }: Props) {
       setAdded(null);
       return;
     }
+    const request = requestFor(pendingRequestRef.current, valid.data);
+    pendingRequestRef.current = request;
 
     startTransition(async () => {
       let result;
       try {
-        result = await addLoan(input);
+        result = await addLoan({ ...input, requestId: request.id });
       } catch {
-        // Võrk katkes või leht on vanem kui uus versioon: väljad jäävad alles.
+        // Võrk katkes või leht on vanem kui uus versioon: väljad ja võti jäävad alles.
         setError(NETWORK_ERROR);
         setAdded(null);
         return;
       }
+      pendingRequestRef.current = afterResult(pendingRequestRef.current, result.ok);
       if (!result.ok) {
         setError(result.error);
         setAdded(null);
         return;
       }
-      requestIdRef.current = null; // järgmine lisamine on uus asi
       setError(null);
       setAdded(`Lisatud: ${result.data.item} (${result.data.borrower})`);
       setItem("");
