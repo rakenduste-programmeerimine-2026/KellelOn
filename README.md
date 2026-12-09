@@ -73,12 +73,16 @@ npm run build
 Rakendus on Verceli projektis `kellelon`, avalik URL on <https://kellelon.vercel.app>.
 
 - Keskkonnamuutujad `NEXT_PUBLIC_SUPABASE_URL` ja `NEXT_PUBLIC_SUPABASE_ANON_KEY` on Vercelis seatud nii Production kui ka Preview jaoks. Kasutusel on ainult publishable võti. `service_role` võtit rakendus ei kasuta ja see ei ole Vercelis.
-- Vercel pole GitHubiga ühendatud: kursuse organisatsioonis pole Verceli GitHubi rakendust ja selle lubamiseks on vaja admin-õigust. Pärast mergimist avaldab projekti omanik (Maiko) `main`-i käsitsi:
+- Vercel pole GitHubiga ühendatud: kursuse organisatsioonis pole Verceli GitHubi rakendust ja selle lubamiseks on vaja admin-õigust. Seepärast avaldatakse käsitsi.
+- **`main`-i avaldatakse alles pärast #5 mergimist.** Enne seda kasutab `actions.ts` mälus hoitavat mocki, mis on kõigile külastajatele ühine: avalikus URL-is näeksid kõik üksteise laenajate nimesid.
+- Avaldab projekti omanik (Maiko), sest `vercel deploy` töötab ainult masinas, mis on Verceli projektiga lingitud. Teises masinas tuleb enne käivitada `npx vercel link --project kellelon` (vaja on ligipääsu Verceli projektile).
+- Avaldamise sammud:
   ```bash
   git checkout main && git pull
+  git status            # peab olema puhas: ilma kohalike muudatuste ja jälgimata failideta
   npx vercel deploy --prod
   ```
-  Avalda puhtast `main`-ist ilma kohalike muudatusteta.
+  Pärast avaldamist kontrolli avalikku URL-i (vt #29).
 
 ## Töövoog
 
