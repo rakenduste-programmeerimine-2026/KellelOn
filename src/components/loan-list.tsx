@@ -6,7 +6,7 @@
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import type { Loan } from "@/lib/types";
 import { markReturned, undoReturned } from "@/lib/actions";
-import { daysOut, filterLoans, formatDaysOut } from "@/lib/loan-view";
+import { daysOut, filterLoans, formatDaysOut, undoFailure } from "@/lib/loan-view";
 import styles from "./loans.module.css";
 
 type Props = {
@@ -70,13 +70,11 @@ export function LoanList({ loans, today }: Props) {
     setReturned(null);
     setError(null);
     startTransition(async () => {
-      try {
-        const result = await undoReturned(last.id);
-        if (!result.ok) setError(result.error);
-      } catch {
-        // Võrguviga: "Võta tagasi" tuleb tagasi, et saaks uuesti proovida.
-        // Muidu kaoks kogemata tagastatud asi nimekirjast jäädavalt.
-        setError(NETWORK_ERROR);
+      // Iga vea korral (serveri Result või võrk) tuleb "Võta tagasi" tagasi, et saaks uuesti
+      // proovida. Muidu kaoks kogemata tagastatud asi nimekirjast jäädavalt (vt undoFailure).
+      const failure = await undoFailure(() => undoReturned(last.id), NETWORK_ERROR);
+      if (failure !== null) {
+        setError(failure);
         startTransition(() => setReturned(last));
       }
     });

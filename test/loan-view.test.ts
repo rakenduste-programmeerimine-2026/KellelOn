@@ -6,6 +6,7 @@ import {
   filterLoans,
   formatDaysOut,
   lentOnToSend,
+  undoFailure,
   uniqueBorrowers,
 } from "../src/lib/loan-view.ts";
 import { todayInTallinn } from "../src/lib/dates.ts";
@@ -83,4 +84,23 @@ test("uniqueBorrowers: iga nimi üks kord, tähestiku järjekorras", () => {
     { borrower: "Õie" },
   ]);
   assert.deepEqual(names, ["jaan", "Mari", "Õie"]);
+});
+
+// #8 + #5: "Võta tagasi" peab vea korral tagasi tulema, ka siis, kui server tagastab vea Result-ina.
+const NET = "võrguviga";
+
+test("undoFailure: õnnestunud tagasivõtmine annab null (nuppu tagasi ei tule)", async () => {
+  assert.equal(await undoFailure(async () => ({ ok: true, data: null }), NET), null);
+});
+
+test("undoFailure: serveri viga (Result) annab serveri teate, mitte null", async () => {
+  const failure = await undoFailure(async () => ({ ok: false, error: "Midagi läks valesti." }), NET);
+  assert.equal(failure, "Midagi läks valesti.");
+});
+
+test("undoFailure: võrguviga (erind) annab võrgu teate", async () => {
+  const failure = await undoFailure(async () => {
+    throw new TypeError("fetch failed");
+  }, NET);
+  assert.equal(failure, NET);
 });
