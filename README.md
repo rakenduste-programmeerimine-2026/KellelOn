@@ -57,6 +57,19 @@ Uus skeemimuudatus: `npx supabase migration new <nimi>`, kirjuta SQL loodud fail
 
 **Tabel `loans`:** üks rida on üks välja laenatud asi (`item`, `borrower`, `lent_on`, `returned_at`). `returned_at = null` tähendab, et asi on veel väljas. RLS lubab igal kasutajal näha ja muuta ainult oma ridu. Sisselogimata külastaja ei pääse tabelile üldse ligi. Kuupäev `lent_on` on Eesti aja järgi.
 
+#### Supabase'i advisori kontroll (#28)
+
+Kontrollitud **9.12.2026** ühises projektis (Security Advisor ja Performance Advisor).
+
+| Leid | Tase | Otsus |
+|---|---|---|
+| Anonymous Access Policies (`public.loans`) | WARN | **Jääb, teadlik otsus (#4).** Kõik kasutajad on anonüümsed, kontosid pole. Iga reegel kontrollib `owner_id = auth.uid()`, nii et anonüümne kasutaja näeb ja muudab ainult oma ridu. Seda kontrollib `supabase/tests/database/loans.test.sql`, päris keskkonnas kontrollitakse #29-s (teine brauser). |
+| Leaked Password Protection Disabled | WARN | **Jääb.** Rakendus paroole ei kasuta (ainult anonüümne sisselogimine). Supabase'i Email-provider võib olla vaikimisi sees, nii et avaliku võtmega saaks Auth API kaudu teha ka parooliga konto. Selline konto näeb RLS-i tõttu ainult oma ridu. Soovitus: Dashboard → Authentication → Sign In / Providers → Email välja (anonüümne sisselogimine jääb sisse). |
+| Unused Index `loans_open_by_owner` | INFO | **Jääb.** Indeks on avakuva päringu (`listOpenLoans`) jaoks, kui ridu tuleb juurde. Tootmine kasutab andmebaasi alles pärast #5 mergimist. Väikese tabeli puhul võib Postgres ka edaspidi indeksi asemel kogu tabeli läbi lugeda, seega võib see INFO-leid jääda. |
+| *Lisaks käsitsi:* rollil `authenticated` olid ka `TRUNCATE`, `REFERENCES`, `TRIGGER` ja `MAINTAIN` õigused (Supabase'i vaikimisi `grant all`) | – | **Parandatud** migratsiooniga `20261209190040_loans_oiguste_piiramine`: alles on ainult select/insert/update/delete. `TRUNCATE` ei arvesta RLS-i. Data API seda käsku ei paku, seega on see kaitsekiht, mitte avatud auk. Test: `supabase/tests/database/loans-privileges.test.sql`. Ühises projektis kehtib see pärast mergimist ja `npx supabase db push`-i. |
+
+Ühine projekt oli Supabase'i tasuta paketis mitteaktiivsuse tõttu pausile läinud ja taastati 9.12. Enne demo kontrolli, et projekt on aktiivne (Dashboard), muidu ei tööta avalik URL.
+
 ### Käsud
 
 ```bash
