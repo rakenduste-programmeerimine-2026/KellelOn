@@ -31,6 +31,12 @@ export default async function Home() {
           {result.error}
         </p>
       )}
+
+      {/* Kontosid pole (#4): asjad on seotud selle brauseri anonüümse sessiooniga (#30). */}
+      <p className={styles.note}>
+        Sinu asjad on seotud selle brauseriga. Kui kustutad brauseri andmed või avad rakenduse
+        mujal, neid ei näe.
+      </p>
     </main>
   );
 }

@@ -283,6 +283,13 @@
   margin-top: 16px;
 }
 
+/* Väike märge lehe lõpus (#30). */
+.note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
 .emptyTitle {
   font-size: 1.0625rem;
   font-weight: 600;
