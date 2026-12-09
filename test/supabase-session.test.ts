@@ -6,13 +6,16 @@ import {
   AuthInvalidJwtError,
   AuthRetryableFetchError,
   AuthSessionMissingError,
+  AuthUnknownError,
 } from "@supabase/supabase-js";
 import { dataBackend, readSupabaseEnv } from "../src/lib/supabase/env.ts";
 import {
   getOrCreateUserId,
   getUserId,
   hasSupabaseSessionCookie,
+  isSignOutWrite,
   SESSION_ERROR,
+  shouldKeepOldSessionCookies,
 } from "../src/lib/supabase/session.ts";
 
 test("ilma muutujateta (või tühjade muutujatega) on Supabase seadistamata: mock", () => {
@@ -131,7 +134,8 @@ test("getOrCreateUserId: ebaõnnestumisel eestikeelne viga ilma tehniliste detai
 // Muidu kaotaks kasutaja nt rate limit'i (429) ajal oma asjad.
 const TEMPORARY_ERRORS: [string, Error][] = [
   ["429 rate limit", new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit")],
-  ["500 serveri viga", new AuthApiError("Internal error", 500, "unexpected_failure")],
+  ["5xx serveri viga", new AuthRetryableFetchError("Bad Gateway", 502)],
+  ["mitte-JSON vastus (nt Cloudflare'i 403/429 leht)", new AuthUnknownError("Unexpected token <", null)],
   ["võrguviga", new AuthRetryableFetchError("network", 0)],
   ["tundmatu viga", new Error("midagi muud")],
 ];
@@ -149,7 +153,8 @@ for (const [name, error] of TEMPORARY_ERRORS) {
 const SESSION_GONE: [string, Error][] = [
   ["sessioon puudub", new AuthSessionMissingError()],
   ["refresh token kasutatud", new AuthApiError("Already used", 400, "refresh_token_already_used")],
-  ["sessiooni pole serveris", new AuthApiError("Session not found", 403, "session_not_found")],
+  ["refresh token kadunud", new AuthApiError("Invalid Refresh Token", 400, "refresh_token_not_found")],
+  ["sessioon aegunud", new AuthApiError("Session expired", 403, "session_expired")],
   ["kasutaja kustutatud", new AuthApiError("User not found", 404, "user_not_found")],
   ["vigane JWT", new AuthApiError("Bad JWT", 403, "bad_jwt")],
   ["vale allkirjaga JWT", new AuthInvalidJwtError("Invalid JWT signature")],
@@ -161,3 +166,37 @@ for (const [name, error] of SESSION_GONE) {
     assert.deepEqual(await getUserId(auth), { ok: true, data: null });
   });
 }
+
+// Proxy (#36): tokeni värskenduse 429 korral kustutab auth-js sessiooni ise (SIGNED_OUT).
+// Ajutise vea korral peavad vanad küpsised alles jääma, muidu loob järgmine lisamine uue kasutaja.
+const SIGN_OUT = [
+  { name: "sb-x-auth-token.0", value: "" },
+  { name: "sb-x-auth-token.1", value: "" },
+];
+const REFRESHED = [
+  { name: "sb-x-auth-token.0", value: "base64-uus" },
+  { name: "sb-x-auth-token.1", value: "" }, // vana tükk kustutatakse
+];
+
+test("isSignOutWrite: ainult kustutused on väljalogimine, värskendus mitte", () => {
+  assert.equal(isSignOutWrite(SIGN_OUT), true);
+  assert.equal(isSignOutWrite(REFRESHED), false);
+  assert.equal(isSignOutWrite([]), false);
+});
+
+test("proxy: 429 tokeni värskendusel jätab vanad küpsised alles", () => {
+  const rateLimit = new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit");
+  assert.equal(shouldKeepOldSessionCookies(SIGN_OUT, rateLimit), true);
+  assert.equal(shouldKeepOldSessionCookies(SIGN_OUT, new AuthUnknownError("Unexpected token <", null)), true);
+});
+
+test("proxy: lõplikult kehtetu sessiooni küpsised kustutatakse", () => {
+  const gone = new AuthApiError("Invalid Refresh Token", 400, "refresh_token_not_found");
+  assert.equal(shouldKeepOldSessionCookies(SIGN_OUT, gone), false);
+});
+
+test("proxy: värskendatud tokeneid ei visata kunagi ära, ka vea korral", () => {
+  const rateLimit = new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit");
+  assert.equal(shouldKeepOldSessionCookies(REFRESHED, rateLimit), false);
+  assert.equal(shouldKeepOldSessionCookies(REFRESHED, null), false);
+});

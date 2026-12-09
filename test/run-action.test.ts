@@ -9,6 +9,7 @@ function setup(backend: "supabase" | "mock" | "missing", opts: { client?: object
     name: "test",
     backend,
     getMock: () => "mock-store",
+    rethrow: () => {},
     getClient: async () => {
       used.getClient++;
       return opts.client === undefined ? { client: true } : opts.client;
@@ -60,6 +61,7 @@ test("supabase, aga kliendi loomine viskas erindi (nt vigane URL): seadistusviga
     name: "test",
     backend: "supabase",
     getMock: () => "mock-store",
+    rethrow: () => {},
     getClient: async () => {
       throw new Error("Invalid supabaseUrl: ftp//vale");
     },

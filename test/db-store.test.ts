@@ -176,7 +176,7 @@ test("undoReturned: võõras või juba tagastamata asi (0 rida muudetud) annab v
   assert.deepEqual(await undoReturned(supabase, LOAN_ID), { ok: false, error: NOT_FOUND });
 });
 
-test("undoReturned: vigane id või sessiooni puudumine ei jõua andmebaasini", async () => {
+test("undoReturned: vigane id või sessiooni puudumine ei jõua andmebaasini, vead on eristatavad", async () => {
   const withSession = fakeSupabase({ sub: ME });
   assert.deepEqual(await undoReturned(withSession.supabase, "abc"), { ok: false, error: NOT_FOUND });
   assert.equal(withSession.calls.length, 0);
