@@ -16,7 +16,16 @@ export async function runAction<T, Client, Mock>(opts: {
 }): Promise<Result<T>> {
   if (opts.backend === "mock") return opts.viaMock(opts.getMock());
 
-  const client = opts.backend === "supabase" ? await opts.getClient() : null;
+  let client: Client | null = null;
+  if (opts.backend === "supabase") {
+    try {
+      client = await opts.getClient();
+    } catch (e) {
+      // Nt vigane NEXT_PUBLIC_SUPABASE_URL: createServerClient viskab erindi.
+      console.error(`${opts.name}: Supabase'i klienti ei õnnestunud luua:`, e);
+      return { ok: false, error: CONFIG_ERROR };
+    }
+  }
   if (!client) {
     console.error(`${opts.name}: Supabase'i keskkonnamuutujad puuduvad`);
     return { ok: false, error: CONFIG_ERROR };

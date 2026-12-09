@@ -53,6 +53,25 @@ test("supabase, aga klienti ei saanud luua: viga", async (t) => {
   assert.equal(used.db, 0);
 });
 
+test("supabase, aga kliendi loomine viskas erindi (nt vigane URL): seadistusviga", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const used = { mock: 0, db: 0 };
+  const r = await runAction({
+    name: "test",
+    backend: "supabase",
+    getMock: () => "mock-store",
+    getClient: async () => {
+      throw new Error("Invalid supabaseUrl: ftp//vale");
+    },
+    viaMock: () => (used.mock++, { ok: true as const, data: "mockist" }),
+    viaDb: async () => (used.db++, { ok: true as const, data: "andmebaasist" }),
+  });
+  assert.deepEqual(r, { ok: false, error: CONFIG_ERROR });
+  assert.doesNotMatch(JSON.stringify(r), /supabaseUrl|vale/);
+  assert.deepEqual(used, { mock: 0, db: 0 });
+  assert.equal(log.mock.callCount(), 1);
+});
+
 test("andmebaasi erind: kasutajale üldine teade, tehniline põhjus ainult logisse", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   const { promise } = setup("supabase", { throws: true });

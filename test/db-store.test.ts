@@ -2,7 +2,7 @@
 // nii et saab kontrollida, millise filtriga päring tehti ja mis siis, kui see 0 rida muudab.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { AuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import {
   addLoan,
   DB_ERROR,
@@ -13,6 +13,7 @@ import {
   type LoanRow,
 } from "../src/lib/db-store.ts";
 import { NOT_FOUND } from "../src/lib/mock-store.ts";
+import { SESSION_ERROR } from "../src/lib/supabase/session.ts";
 
 const NOW = new Date("2026-12-02T10:00:00Z");
 const ME = "11111111-1111-1111-1111-111111111111";
@@ -31,6 +32,8 @@ type Call = [string, ...unknown[]];
 function fakeSupabase(opts: {
   sub?: string;
   result?: { data: unknown; error: unknown };
+  claimsError?: Error;
+  signInFails?: boolean;
 }) {
   const calls: Call[] = [];
   const auth = { signIn: 0 };
@@ -48,12 +51,14 @@ function fakeSupabase(opts: {
   const client = {
     auth: {
       async getClaims() {
+        if (opts.claimsError) return { data: null, error: opts.claimsError };
         return opts.sub
           ? { data: { claims: { sub: opts.sub } }, error: null }
           : { data: null, error: null };
       },
       async signInAnonymously() {
         auth.signIn++;
+        if (opts.signInFails) return { data: { user: null, session: null }, error: new Error("sign-in down") };
         return { data: { user: { id: "uus-anonüümne" }, session: {} }, error: null };
       },
     },
@@ -193,4 +198,30 @@ test("andmebaasi viga: kasutajale üldine eestikeelne teade, detailid ainult log
     assert.deepEqual(r, { ok: false, error: DB_ERROR });
   }
   assert.equal(log.mock.callCount(), 4);
+});
+
+test("addLoan: anonüümse kasutaja loomine ebaõnnestus, rida ei lisata", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { supabase, calls, auth } = fakeSupabase({ signInFails: true });
+  const r = await addLoan(supabase, { item: "Mäng", borrower: "Jaan" }, NOW);
+  assert.deepEqual(r, { ok: false, error: SESSION_ERROR });
+  assert.equal(auth.signIn, 1);
+  assert.deepEqual(calls, []);
+});
+
+test("addLoan: ajutine sessiooniviga ei loo uut kasutajat ega lisa rida", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { supabase, calls, auth } = fakeSupabase({ claimsError: new AuthRetryableFetchError("network", 0) });
+  const r = await addLoan(supabase, { item: "Mäng", borrower: "Jaan" }, NOW);
+  assert.deepEqual(r, { ok: false, error: SESSION_ERROR });
+  assert.equal(auth.signIn, 0);
+  assert.deepEqual(calls, []);
+});
+
+test("listOpenLoans: ajutine sessiooniviga annab vea, mitte tühja nimekirja", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { supabase, calls } = fakeSupabase({ claimsError: new AuthRetryableFetchError("network", 0) });
+  const r = await listOpenLoans(supabase);
+  assert.deepEqual(r, { ok: false, error: SESSION_ERROR });
+  assert.deepEqual(calls, []);
 });
