@@ -9,6 +9,7 @@ function setup(backend: "supabase" | "mock" | "missing", opts: { client?: object
     name: "test",
     backend,
     getMock: () => "mock-store",
+    rethrow: () => {},
     getClient: async () => {
       used.getClient++;
       return opts.client === undefined ? { client: true } : opts.client;
@@ -60,6 +61,7 @@ test("supabase, aga kliendi loomine viskas erindi (nt vigane URL): seadistusviga
     name: "test",
     backend: "supabase",
     getMock: () => "mock-store",
+    rethrow: () => {},
     getClient: async () => {
       throw new Error("Invalid supabaseUrl: ftp//vale");
     },
@@ -79,4 +81,29 @@ test("andmebaasi erind: kasutajale üldine teade, tehniline põhjus ainult logis
   assert.deepEqual(r, { ok: false, error: DB_ERROR });
   assert.doesNotMatch(JSON.stringify(r), /ECONNRESET|10\.0\.0\.1/);
   assert.equal(log.mock.callCount(), 1);
+});
+
+test("Next'i juhtvoo erind (redirect jms) läheb catch'ist läbi", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const nextError = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/" });
+  const rethrow = (e: unknown) => {
+    if (e === nextError) throw e;
+  };
+  const base = {
+    name: "test",
+    getMock: () => "mock-store",
+    viaMock: () => ({ ok: true as const, data: "mockist" }),
+    rethrow,
+  };
+  await assert.rejects(
+    runAction({ ...base, backend: "supabase", getClient: async () => ({}), viaDb: async () => { throw nextError; } }),
+    nextError,
+  );
+  await assert.rejects(
+    runAction({ ...base, backend: "supabase", getClient: async () => { throw nextError; }, viaDb: async () => ({ ok: true as const, data: "x" }) }),
+    nextError,
+  );
+  // Tavaline erind jääb ikka kinni.
+  const r = await runAction({ ...base, backend: "supabase", getClient: async () => ({}), viaDb: async () => { throw new Error("võrk"); } });
+  assert.deepEqual(r, { ok: false, error: DB_ERROR });
 });

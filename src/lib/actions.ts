@@ -4,6 +4,7 @@
 // Supabase'iga (#5), arenduses ilma .env.local-ita mälus hoitava mockiga (#4).
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Loan, LoanInput, Result } from "./types.ts";
 import { createMockStore, type MockStore } from "./mock-store.ts";
@@ -27,6 +28,7 @@ function run<T>(
     getClient: createSupabaseServerClient,
     viaMock,
     viaDb,
+    rethrow: unstable_rethrow,
   });
 }
 

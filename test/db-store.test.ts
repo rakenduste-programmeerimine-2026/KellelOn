@@ -13,7 +13,7 @@ import {
   type LoanRow,
 } from "../src/lib/db-store.ts";
 import { NOT_FOUND } from "../src/lib/mock-store.ts";
-import { SESSION_ERROR } from "../src/lib/supabase/session.ts";
+import { SESSION_ERROR, SESSION_EXPIRED } from "../src/lib/supabase/session.ts";
 
 const NOW = new Date("2026-12-02T10:00:00Z");
 const ME = "11111111-1111-1111-1111-111111111111";
@@ -149,13 +149,14 @@ test("markReturned: võõras või juba tagastatud asi (0 rida muudetud) annab ve
   assert.deepEqual(await markReturned(supabase, LOAN_ID, NOW), { ok: false, error: NOT_FOUND });
 });
 
-test("markReturned: vigane id või sessiooni puudumine ei jõua andmebaasini", async () => {
+test("markReturned: vigane id või sessiooni puudumine ei jõua andmebaasini, vead on eristatavad", async () => {
   const withSession = fakeSupabase({ sub: ME });
   assert.deepEqual(await markReturned(withSession.supabase, "1 or 1=1", NOW), { ok: false, error: NOT_FOUND });
   assert.equal(withSession.calls.length, 0);
 
   const noSession = fakeSupabase({});
-  assert.deepEqual(await markReturned(noSession.supabase, LOAN_ID, NOW), { ok: false, error: NOT_FOUND });
+  // Aegunud sessioon: mitte eksitav "Asja ei leitud", vaid palve leht värskendada.
+  assert.deepEqual(await markReturned(noSession.supabase, LOAN_ID, NOW), { ok: false, error: SESSION_EXPIRED });
   assert.equal(noSession.calls.length, 0);
   assert.equal(noSession.auth.signIn, 0);
 });
@@ -175,13 +176,13 @@ test("undoReturned: võõras või juba tagastamata asi (0 rida muudetud) annab v
   assert.deepEqual(await undoReturned(supabase, LOAN_ID), { ok: false, error: NOT_FOUND });
 });
 
-test("undoReturned: vigane id või sessiooni puudumine ei jõua andmebaasini", async () => {
+test("undoReturned: vigane id või sessiooni puudumine ei jõua andmebaasini, vead on eristatavad", async () => {
   const withSession = fakeSupabase({ sub: ME });
   assert.deepEqual(await undoReturned(withSession.supabase, "abc"), { ok: false, error: NOT_FOUND });
   assert.equal(withSession.calls.length, 0);
 
   const noSession = fakeSupabase({});
-  assert.deepEqual(await undoReturned(noSession.supabase, LOAN_ID), { ok: false, error: NOT_FOUND });
+  assert.deepEqual(await undoReturned(noSession.supabase, LOAN_ID), { ok: false, error: SESSION_EXPIRED });
   assert.equal(noSession.calls.length, 0);
 });
 
