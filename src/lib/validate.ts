@@ -11,7 +11,10 @@ export type ValidLoanInput = {
   item: string;
   borrower: string;
   lentOn: string; // alati täidetud: puudumisel täna
+  requestId?: string; // olemas ainult siis, kui klient selle saatis (#27)
 };
+
+export const REQUEST_ID_ERROR = "Lisamine ebaõnnestus. Värskenda lehte ja proovi uuesti.";
 
 // Andmebaasi char_length loeb tähemärke (code point), mitte UTF-16 ühikuid nagu .length.
 function charLength(value: string): number {
@@ -26,7 +29,7 @@ export function validateLoanInput(
   if (typeof input !== "object" || input === null) {
     return { ok: false, error: "Andmed puuduvad." };
   }
-  const { item, borrower, lentOn } = input as Partial<Record<keyof LoanInput, unknown>>;
+  const { item, borrower, lentOn, requestId } = input as Partial<Record<keyof LoanInput, unknown>>;
 
   if (typeof item !== "string" || item.trim() === "") {
     return { ok: false, error: "Kirjuta, mis asja sa laenasid." };
@@ -62,15 +65,41 @@ export function validateLoanInput(
     }
   }
 
-  return {
-    ok: true,
-    data: { item: itemTrimmed, borrower: borrowerTrimmed, lentOn: date },
-  };
+  // Võti on valikuline (#27). Kui see on olemas, peab see olema uuid: muu ei jõua andmebaasini.
+  if (requestId !== undefined && requestId !== null && !isUuid(requestId)) {
+    return { ok: false, error: REQUEST_ID_ERROR };
+  }
+
+  const data: ValidLoanInput = { item: itemTrimmed, borrower: borrowerTrimmed, lentOn: date };
+  if (typeof requestId === "string") data.requestId = requestId.toLowerCase();
+  return { ok: true, data };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
 /** Asja id peab olema uuid. Muu sisend ei jõua andmebaasini. */
 export function isValidLoanId(id: unknown): id is string {
-  return typeof id === "string" && UUID.test(id);
+  return isUuid(id);
+}
+
+type RandomSource = {
+  randomUUID?: () => string;
+  getRandomValues(array: Uint8Array): Uint8Array;
+};
+
+/**
+ * Uus lisamise võti (#27). crypto.randomUUID on olemas ainult turvalises kontekstis (https, localhost),
+ * telefonis kohtvõrgu http-aadressil seda pole, seega varuvariant getRandomValues'iga (uuid v4).
+ */
+export function newRequestId(c: RandomSource = globalThis.crypto): string {
+  if (typeof c.randomUUID === "function") return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // versioon 4
+  b[8] = (b[8] & 0x3f) | 0x80; // variant
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }

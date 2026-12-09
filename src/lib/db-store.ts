@@ -48,6 +48,7 @@ export async function addLoan(
   const user = await getOrCreateUserId(supabase.auth);
   if (!user.ok) return user;
 
+  const { requestId } = valid.data;
   const { data, error } = await supabase
     .from("loans")
     .insert({
@@ -55,11 +56,38 @@ export async function addLoan(
       item: valid.data.item,
       borrower: valid.data.borrower,
       lent_on: valid.data.lentOn,
+      ...(requestId ? { request_id: requestId } : {}),
     })
     .select(COLUMNS)
     .single()
     .overrideTypes<LoanRow, { merge: false }>();
+
+  // #27: sama võtmega lisamine jõudis juba kohale (topeltvajutus või korduskatse pärast
+  // võrguviga). Unikaalne piirang (owner_id, request_id) ei lasknud teist rida luua.
+  // Muu unikaalsuse viga (nt tulevane piirang) läheb tavalise veana logisse.
+  if (requestId && error?.code === UNIQUE_VIOLATION && error.message?.includes(REQUEST_CONSTRAINT)) {
+    return findByRequestId(supabase, user.data, requestId);
+  }
   if (error || !data) return dbError("addLoan", error ?? {});
+  return { ok: true, data: rowToLoan(data) };
+}
+
+const UNIQUE_VIOLATION = "23505";
+const REQUEST_CONSTRAINT = "loans_owner_request_unique"; // migratsioon 20261209214138
+
+async function findByRequestId(
+  supabase: SupabaseClient,
+  ownerId: string,
+  requestId: string,
+): Promise<Result<Loan>> {
+  const { data, error } = await supabase
+    .from("loans")
+    .select(COLUMNS)
+    .eq("owner_id", ownerId)
+    .eq("request_id", requestId)
+    .single()
+    .overrideTypes<LoanRow, { merge: false }>();
+  if (error || !data) return dbError("addLoan (korduv võti)", error ?? {});
   return { ok: true, data: rowToLoan(data) };
 }
 
