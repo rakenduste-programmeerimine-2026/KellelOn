@@ -94,7 +94,9 @@ Täpsemad reeglid on failis [AGENTS.md](AGENTS.md).
 
 Kontosid ja registreerimist pole, sest lisamine peab võtma paar sekundit (#4). Esimesel lisamisel saab seade **anonüümse Supabase'i kasutaja**, mille sessioon hoitakse brauseri küpsistes. Iga brauser on eraldi kasutaja ja näeb ainult oma asju (RLS).
 
-- **Piirang:** kui brauser kustutab küpsised (või avad rakenduse teises brauseris või seadmes), pole varem lisatud asjad enam nähtavad.
+- **Piirang:** kui brauser kustutab küpsised (või avad rakenduse teises brauseris või seadmes), pole varem lisatud asjad enam nähtavad. Avalehe lõpus on kasutajale selle kohta märge (#30).
+  - iPhone'is võib avakuvale lisatud rakendusel (manifest, #24) olla Safarist eraldi küpsised. Lisa rakendus avakuvale **enne** esimest kasutamist ja kasuta seda sealt.
+  - **Järgmine samm (pole tehtud):** konto või muu viis anonüümne kasutaja püsivaks teha, et asjad oleks näha ka teises seadmes. Praegu jäi see välja, sest see oleks suur uus funktsioon (SPEC p 9) ja registreerimine teeks esimese lisamise aeglasemaks.
 - Anonüümseid sisselogimisi on Supabase'is vaikimisi kuni 30 tunnis ühe IP kohta. Kui palju inimesi proovib korraga sama võrgu (nt kooli Wi-Fi) kaudu, võib piir täis saada. Vajadusel tõsta seda Dashboardis (Authentication → Rate Limits).
 - Arenduses ilma `.env.local`-ita (Supabase seadistamata) töötab rakendus mälus hoitava mockiga. Andmed on kõigile ühised ja kaovad serveri taaskäivitamisel. Tootmises (`next start`, Vercel) mocki ei kasutata, seal peavad muutujad olemas olema.
 
