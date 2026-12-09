@@ -5,8 +5,8 @@ import { isAuthError, isAuthSessionMissingError, type SupabaseClient } from "@su
 import type { Result } from "../types.ts";
 
 export const SESSION_ERROR = "Sessiooni ei õnnestunud kontrollida. Proovi uuesti.";
-// Sessioon on läinud (nt kustutatud või aegunud), seega selle brauseri asju enam pole.
-export const SESSION_EXPIRED = "Sessioon on aegunud ja selle brauseri nimekiri pole enam kättesaadav. Värskenda lehte.";
+// Teade on messages.ts-is, et ka vaade (loan-view.ts) saaks seda kasutada.
+export { SESSION_EXPIRED } from "../messages.ts";
 
 // Vead, mille järel sessiooni kindlasti enam pole. Ainult siis tohib uue kasutaja luua.
 // Kõik muu (võrk, 5xx, 429 rate limit, tundmatu viga) on ajutine: vana sessioon võib alles olla.
