@@ -2,6 +2,8 @@
 
 Rakendus noortele, kes laenavad sõpradele tihti asju (mängud, laadijad, riided, raamatud, tööriistad). Avamisel on kohe näha, mis on välja laenatud, kellele ja kui kaua see juba väljas on.
 
+**Avalik URL:** <https://kellelon.vercel.app>
+
 ## Probleem
 
 - **Kasutaja:** noor, kes laenab sõpradele asju mitu korda kuus. Ta on meie päris kontakt (nimi ja kontakt on õpetajal eraldi).
@@ -83,7 +85,7 @@ npm run build
 
 ### Automaattestid
 
-CI käivitab need igal PR-il. Arvud on seisuga 9.12.2026 (`main` @ `0d43557`).
+CI käivitab need igal PR-il. Arvud on seisuga 10.12.2026 (`main` @ `3544e38`).
 
 | Mida | Kus | Mida kontrollib |
 |---|---|---|
@@ -92,10 +94,12 @@ CI käivitab need igal PR-il. Arvud on seisuga 9.12.2026 (`main` @ `0d43557`).
 | Actionid andmebaasiga | `test/db-store.test.ts` | `owner_id` sessioonist, võõra asja tagastamine annab vea, ajutine sessiooniviga ei loo uut kasutajat |
 | Andmehoidla valik | `test/run-action.test.ts`, `test/actions-backend.test.ts` | tootmises ei kasutata kunagi mocki (#26), vead kasutajale eesti keeles |
 | Sessioon | `test/supabase-session.test.ts` | anonüümne kasutaja luuakse alles esimesel lisamisel, ajutine viga ei kustuta sessiooni |
+| Topeltvajutus (#27) | `test/request-id.test.ts` | lisamise võti: korduskatse saadab sama võtme, muudetud sisu või õnnestumine annab uue |
 | Mock ja saladused | `test/mock-store.test.ts`, `test/secrets.test.ts` | mock töötab lepingu järgi, `.env*` failid pole gitis |
-| **Kokku `npm test`** | | **95 testi** |
+| **Kokku `npm test`** | | **111 testi** |
 | RLS ja piirangud | `supabase/tests/database/loans.test.sql` | igaüks näeb ja muudab ainult oma ridu, `anon` ei pääse ligi, check-piirangud (22 kontrolli) |
 | Õigused | `supabase/tests/database/loans-privileges.test.sql` | ainult select/insert/update/delete, `TRUNCATE` keelatud (4 kontrolli) |
+| Topeltvajutus (#27) | `supabase/tests/database/loans-request-id.test.sql` | sama omaniku sama võtmega teist rida ei teki, teise kasutaja võti ei sega (7 kontrolli) |
 
 ### Kontroll pärast avaldamist (#29)
 
@@ -106,7 +110,7 @@ Avaldamine on käsitsi, seega tee pärast iga `vercel deploy --prod`-i avalikul 
 3. **Otsi** inimese järgi (suurtähtedega) ja asja järgi: leiab õige asja.
 4. **Tagastatud**: rida kaob ja tuleb "Võta tagasi".
 5. **Võta tagasi**: rida tuleb tagasi ja jääb alles ka pärast lehe värskendamist.
-6. **Teine brauser** (või privaatne aken, ilma küpsisteta): esimese brauseri asju pole näha. See kontrollib RLS-i päris keskkonnas.
+6. **Teine brauser** (või privaatne aken, ilma küpsisteta): esimese brauseri asju pole näha. See kontrollib, et teisel brauseril on oma sessioon. Ilma küpsiseta ei tehta andmebaasi päringut üldse, RLS-i ennast kontrollivad pgTAP-testid.
 7. Brauseri konsoolis pole vigu.
 8. Märgi testasjad tagastatuks.
 
@@ -115,7 +119,25 @@ Avaldamine on käsitsi, seega tee pärast iga `vercel deploy --prod`-i avalikul 
 | 9.12.2026 | `7c76f2d` | Mirko | arvuti brauser | ✅ kõik sammud 1–8 läbitud |
 | | | | telefon, "Lisa avakuvale" (#24) | ⏳ tehakse 10.12 enne esitlust |
 
-Pärast 9.12 kontrolli avaldati veel `0d43557` (#39). See muutis ainult "Võta tagasi" käitumist aegunud sessiooni korral. Avaleht vastas pärast avaldamist 200 ja seadistusviga polnud.
+Pärast 9.12 kontrolli avaldati veel `0d43557` (#39, "Võta tagasi" aegunud sessiooni korral) ja 10.12 öösel `3544e38` (#41, topeltvajutus). Enne viimast avaldamist rakendati ühises projektis migratsioon `20261209214138_loans_request_id`. Andmebaasis kontrolliti tagasikeeratavas transaktsioonis, et sama võtmega teist rida ei teki. Avaleht vastas pärast avaldamist 200 ja seadistusviga polnud. Sammud 1–8 tuleb selle versiooniga uuesti teha.
+
+## Avaldamine (Vercel)
+
+Rakendus on Verceli projektis `kellelon`, avalik URL on <https://kellelon.vercel.app>.
+
+- Keskkonnamuutujad `NEXT_PUBLIC_SUPABASE_URL` ja `NEXT_PUBLIC_SUPABASE_ANON_KEY` on Vercelis seatud nii Production kui ka Preview jaoks. Kasutusel on ainult publishable võti. `service_role` võtit rakendus ei kasuta ja see ei ole Vercelis.
+- Vercel pole GitHubiga ühendatud: kursuse organisatsioonis pole Verceli GitHubi rakendust ja selle lubamiseks on vaja admin-õigust. Seepärast avaldatakse käsitsi.
+- **Uus migratsioon enne avaldamist:** kui `main`-is on uus fail `supabase/migrations/`-is, rakenda see enne avaldamist ühises projektis (`npx supabase db push`). Muidu kasutab uus kood veergu, mida andmebaasis veel pole, ja nt lisamine ebaõnnestub. Kontroll: `npx supabase migration list`.
+- Tootmises ei kasutata kunagi mocki (#26). Kui Supabase'i muutujad build'i ajal puuduvad, näitab rakendus viga.
+- Avaldab projekti omanik (Maiko), sest `vercel deploy` töötab ainult masinas, mis on Verceli projektiga lingitud. Teises masinas tuleb enne käivitada `npx vercel link --project kellelon` (vaja on ligipääsu Verceli projektile).
+- Avaldamise sammud:
+  ```bash
+  git checkout main && git pull
+  git status            # peab olema puhas: ilma kohalike muudatuste ja jälgimata failideta
+  npx supabase migration list   # kas kõik migratsioonid on ühises projektis rakendatud
+  npx vercel deploy --prod
+  ```
+  Pärast avaldamist tee läbi "Kontroll pärast avaldamist" (jaotises "Testid").
 
 ## Töövoog
 
