@@ -79,6 +79,44 @@ npm run lint
 npm run build
 ```
 
+## Testid
+
+### Automaattestid
+
+CI käivitab need igal PR-il. Arvud on seisuga 9.12.2026 (`main` @ `0d43557`).
+
+| Mida | Kus | Mida kontrollib |
+|---|---|---|
+| Valideerimine | `test/validate.test.ts` | asi 1–80 ja laenaja 1–50 märki, tühikud trimmitud, kuupäev mitte tulevikus (sama fail kasutab vorm ja server) |
+| Vaate loogika | `test/loan-view.test.ts` | "kui kaua väljas" Eesti aja järgi (südaöö, suveaeg), otsing asja ja inimese järgi, "Võta tagasi" vea korral |
+| Actionid andmebaasiga | `test/db-store.test.ts` | `owner_id` sessioonist, võõra asja tagastamine annab vea, ajutine sessiooniviga ei loo uut kasutajat |
+| Andmehoidla valik | `test/run-action.test.ts`, `test/actions-backend.test.ts` | tootmises ei kasutata kunagi mocki (#26), vead kasutajale eesti keeles |
+| Sessioon | `test/supabase-session.test.ts` | anonüümne kasutaja luuakse alles esimesel lisamisel, ajutine viga ei kustuta sessiooni |
+| Mock ja saladused | `test/mock-store.test.ts`, `test/secrets.test.ts` | mock töötab lepingu järgi, `.env*` failid pole gitis |
+| **Kokku `npm test`** | | **95 testi** |
+| RLS ja piirangud | `supabase/tests/database/loans.test.sql` | igaüks näeb ja muudab ainult oma ridu, `anon` ei pääse ligi, check-piirangud (22 kontrolli) |
+| Õigused | `supabase/tests/database/loans-privileges.test.sql` | ainult select/insert/update/delete, `TRUNCATE` keelatud (4 kontrolli) |
+
+### Kontroll pärast avaldamist (#29)
+
+Avaldamine on käsitsi, seega tee pärast iga `vercel deploy --prod`-i avalikul URL-il <https://kellelon.vercel.app> läbi:
+
+1. **Lisa** asi: see tuleb kohe nimekirja ja tuleb teade "Lisatud: …".
+2. Lisa teine asi varasema kuupäevaga: see tuleb **ettepoole** ja näitab õiget päevade arvu.
+3. **Otsi** inimese järgi (suurtähtedega) ja asja järgi: leiab õige asja.
+4. **Tagastatud**: rida kaob ja tuleb "Võta tagasi".
+5. **Võta tagasi**: rida tuleb tagasi ja jääb alles ka pärast lehe värskendamist.
+6. **Teine brauser** (või privaatne aken, ilma küpsisteta): esimese brauseri asju pole näha. See kontrollib RLS-i päris keskkonnas.
+7. Brauseri konsoolis pole vigu.
+8. Märgi testasjad tagastatuks.
+
+| Kuupäev | Versioon | Kes | Seade | Tulemus |
+|---|---|---|---|---|
+| 9.12.2026 | `7c76f2d` | Mirko | arvuti brauser | ✅ kõik sammud 1–8 läbitud |
+| | | | telefon, "Lisa avakuvale" (#24) | ⏳ tehakse 10.12 enne esitlust |
+
+Pärast 9.12 kontrolli avaldati veel `0d43557` (#39). See muutis ainult "Võta tagasi" käitumist aegunud sessiooni korral. Avaleht vastas pärast avaldamist 200 ja seadistusviga polnud.
+
 ## Töövoog
 
 1. Vaata tööjärjekorda (#14) ja võta issue, mille kõik blokeerijad on suletud.
