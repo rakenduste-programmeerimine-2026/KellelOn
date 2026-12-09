@@ -283,6 +283,14 @@
   margin-top: 16px;
 }
 
+/* Laadimisvaade (#25): sama kõrge kui lisamisvormi kaart, et sisu tulles leht ei hüppaks. */
+.loadingCard {
+  min-height: 294px;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
 .emptyTitle {
   font-size: 1.0625rem;
   font-weight: 600;
