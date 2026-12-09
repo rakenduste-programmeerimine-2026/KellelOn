@@ -1,4 +1,4 @@
-// Mälus hoitav andmehoidla, kuni päris andmebaas (#5) on valmis.
+// Mälus hoitav andmehoidla arenduseks ilma Supabase'ita (#2). Tootmises seda ei kasutata (#26).
 // Andmed kaovad serveri taaskäivitamisel ja on kõigile külastajatele ühised.
 
 import type { Loan, Result } from "./types.ts";
