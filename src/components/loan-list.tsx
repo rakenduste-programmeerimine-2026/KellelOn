@@ -70,12 +70,13 @@ export function LoanList({ loans, today }: Props) {
     setReturned(null);
     setError(null);
     startTransition(async () => {
-      // Iga vea korral (serveri Result või võrk) tuleb "Võta tagasi" tagasi, et saaks uuesti
-      // proovida. Muidu kaoks kogemata tagastatud asi nimekirjast jäädavalt (vt undoFailure).
+      // Ajutise vea korral (serveri Result või võrk) tuleb "Võta tagasi" tagasi, et saaks uuesti
+      // proovida. Muidu kaoks kogemata tagastatud asi nimekirjast jäädavalt. Aegunud sessiooni
+      // korral mitte, sest uus katse ei saa õnnestuda (vt undoFailure).
       const failure = await undoFailure(() => undoReturned(last.id), NETWORK_ERROR);
       if (failure !== null) {
-        setError(failure);
-        startTransition(() => setReturned(last));
+        setError(failure.error);
+        if (failure.retry) startTransition(() => setReturned(last));
       }
     });
   }

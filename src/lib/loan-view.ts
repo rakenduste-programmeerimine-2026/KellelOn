@@ -3,6 +3,7 @@
 
 import type { Loan, Result } from "./types.ts";
 import { isValidDateString } from "./dates.ts";
+import { SESSION_EXPIRED } from "./messages.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,21 +58,31 @@ export function filterLoans<T extends Pick<Loan, "item" | "borrower">>(
   );
 }
 
+export type UndoFailure = {
+  error: string;
+  /** Kas "Võta tagasi" tuleb tagasi tuua, et kasutaja saaks uuesti proovida. */
+  retry: boolean;
+};
+
 /**
- * "Võta tagasi" (#8): käivitab tagasivõtmise ja ütleb, mis veaga see ebaõnnestus (null = õnnestus).
- * Vea korral peab vaade nupu tagasi tooma, muidu kaoks kogemata tagastatud asi nimekirjast
- * jäädavalt. Viga võib tulla nii Result-ina (päris backend #5 tagastab andmebaasi- ja
+ * "Võta tagasi" (#8): käivitab tagasivõtmise ja ütleb, kas ja mis veaga see ebaõnnestus
+ * (null = õnnestus). Viga võib tulla nii Result-ina (päris backend #5 tagastab andmebaasi- ja
  * sessioonivead nii) kui ka erindina (võrk katkes), seega arvestatakse mõlemat.
+ *
+ * Ajutise vea korral peab vaade nupu tagasi tooma, muidu kaoks kogemata tagastatud asi
+ * nimekirjast jäädavalt. Aegunud sessiooni korral (#38) uus katse ei saa kunagi õnnestuda,
+ * seega nuppu tagasi ei tooda: teade ütleb, et tuleb lehte värskendada.
  */
 export async function undoFailure(
   undo: () => Promise<Result<unknown>>,
   networkError: string,
-): Promise<string | null> {
+): Promise<UndoFailure | null> {
   try {
     const result = await undo();
-    return result.ok ? null : result.error;
+    if (result.ok) return null;
+    return { error: result.error, retry: result.error !== SESSION_EXPIRED };
   } catch {
-    return networkError;
+    return { error: networkError, retry: true };
   }
 }
 

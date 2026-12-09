@@ -10,6 +10,7 @@ import {
   uniqueBorrowers,
 } from "../src/lib/loan-view.ts";
 import { todayInTallinn } from "../src/lib/dates.ts";
+import { SESSION_EXPIRED } from "../src/lib/supabase/session.ts";
 
 test("daysOut: sama päev 0, eile 1, üle kuu piiri", () => {
   assert.equal(daysOut("2026-12-02", "2026-12-02"), 0);
@@ -95,12 +96,19 @@ test("undoFailure: õnnestunud tagasivõtmine annab null (nuppu tagasi ei tule)"
 
 test("undoFailure: serveri viga (Result) annab serveri teate, mitte null", async () => {
   const failure = await undoFailure(async () => ({ ok: false, error: "Midagi läks valesti." }), NET);
-  assert.equal(failure, "Midagi läks valesti.");
+  assert.deepEqual(failure, { error: "Midagi läks valesti.", retry: true });
 });
 
 test("undoFailure: võrguviga (erind) annab võrgu teate", async () => {
   const failure = await undoFailure(async () => {
     throw new TypeError("fetch failed");
   }, NET);
-  assert.equal(failure, NET);
+  assert.deepEqual(failure, { error: NET, retry: true });
+});
+
+// #38: aegunud sessiooni korral ei saa uus katse õnnestuda, seega nuppu tagasi ei tooda.
+// SESSION_EXPIRED tuleb serveri failist: kui serveri teade muutub, peab vaade seda ikka tundma.
+test("undoFailure: aegunud sessioon annab teate, aga nuppu tagasi ei too", async () => {
+  const failure = await undoFailure(async () => ({ ok: false, error: SESSION_EXPIRED }), NET);
+  assert.deepEqual(failure, { error: SESSION_EXPIRED, retry: false });
 });
