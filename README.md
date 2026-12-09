@@ -59,6 +59,19 @@ Uus skeemimuudatus: `npx supabase migration new <nimi>`, kirjuta SQL loodud fail
 
 **Tabel `loans`:** üks rida on üks välja laenatud asi (`item`, `borrower`, `lent_on`, `returned_at`). `returned_at = null` tähendab, et asi on veel väljas. RLS lubab igal kasutajal näha ja muuta ainult oma ridu. Sisselogimata külastaja ei pääse tabelile üldse ligi. Kuupäev `lent_on` on Eesti aja järgi.
 
+#### Supabase'i advisori kontroll (#28)
+
+Kontrollitud **9.12.2026** ühises projektis (Security Advisor ja Performance Advisor).
+
+| Leid | Tase | Otsus |
+|---|---|---|
+| Anonymous Access Policies (`public.loans`) | WARN | **Jääb, teadlik otsus (#4).** Kõik kasutajad on anonüümsed, kontosid pole. Iga reegel kontrollib `owner_id = auth.uid()`, nii et anonüümne kasutaja näeb ja muudab ainult oma ridu. Seda kontrollib `supabase/tests/database/loans.test.sql`, päris keskkonnas kontrollitakse #29-s (teine brauser). |
+| Leaked Password Protection Disabled | WARN | **Jääb.** Rakendus paroole ei kasuta (ainult anonüümne sisselogimine). Supabase'i Email-provider võib olla vaikimisi sees, nii et avaliku võtmega saaks Auth API kaudu teha ka parooliga konto. Selline konto näeb RLS-i tõttu ainult oma ridu. Soovitus: Dashboard → Authentication → Sign In / Providers → Email välja (anonüümne sisselogimine jääb sisse). |
+| Unused Index `loans_open_by_owner` | INFO | **Jääb.** Indeks on avakuva päringu (`listOpenLoans`) jaoks, kui ridu tuleb juurde. Tootmine kasutab andmebaasi alles pärast #5 mergimist. Väikese tabeli puhul võib Postgres ka edaspidi indeksi asemel kogu tabeli läbi lugeda, seega võib see INFO-leid jääda. |
+| *Lisaks käsitsi:* rollil `authenticated` olid ka `TRUNCATE`, `REFERENCES`, `TRIGGER` ja `MAINTAIN` õigused (Supabase'i vaikimisi `grant all`) | – | **Parandatud** migratsiooniga `20261209190040_loans_oiguste_piiramine`: alles on ainult select/insert/update/delete. `TRUNCATE` ei arvesta RLS-i. Data API seda käsku ei paku, seega on see kaitsekiht, mitte avatud auk. Test: `supabase/tests/database/loans-privileges.test.sql`. Ühises projektis kehtib see pärast mergimist ja `npx supabase db push`-i. |
+
+Ühine projekt oli Supabase'i tasuta paketis mitteaktiivsuse tõttu pausile läinud ja taastati 9.12. Enne demo kontrolli, et projekt on aktiivne (Dashboard), muidu ei tööta avalik URL.
+
 ### Käsud
 
 ```bash
@@ -68,21 +81,63 @@ npm run lint
 npm run build
 ```
 
+## Testid
+
+### Automaattestid
+
+CI käivitab need igal PR-il. Arvud on seisuga 10.12.2026 (`main` @ `3544e38`).
+
+| Mida | Kus | Mida kontrollib |
+|---|---|---|
+| Valideerimine | `test/validate.test.ts` | asi 1–80 ja laenaja 1–50 märki, tühikud trimmitud, kuupäev mitte tulevikus (sama fail kasutab vorm ja server) |
+| Vaate loogika | `test/loan-view.test.ts` | "kui kaua väljas" Eesti aja järgi (südaöö, suveaeg), otsing asja ja inimese järgi, "Võta tagasi" vea korral |
+| Actionid andmebaasiga | `test/db-store.test.ts` | `owner_id` sessioonist, võõra asja tagastamine annab vea, ajutine sessiooniviga ei loo uut kasutajat |
+| Andmehoidla valik | `test/run-action.test.ts`, `test/actions-backend.test.ts` | tootmises ei kasutata kunagi mocki (#26), vead kasutajale eesti keeles |
+| Sessioon | `test/supabase-session.test.ts` | anonüümne kasutaja luuakse alles esimesel lisamisel, ajutine viga ei kustuta sessiooni |
+| Topeltvajutus (#27) | `test/request-id.test.ts` | lisamise võti: korduskatse saadab sama võtme, muudetud sisu või õnnestumine annab uue |
+| Mock ja saladused | `test/mock-store.test.ts`, `test/secrets.test.ts` | mock töötab lepingu järgi, `.env*` failid pole gitis |
+| **Kokku `npm test`** | | **111 testi** |
+| RLS ja piirangud | `supabase/tests/database/loans.test.sql` | igaüks näeb ja muudab ainult oma ridu, `anon` ei pääse ligi, check-piirangud (22 kontrolli) |
+| Õigused | `supabase/tests/database/loans-privileges.test.sql` | ainult select/insert/update/delete, `TRUNCATE` keelatud (4 kontrolli) |
+| Topeltvajutus (#27) | `supabase/tests/database/loans-request-id.test.sql` | sama omaniku sama võtmega teist rida ei teki, teise kasutaja võti ei sega (7 kontrolli) |
+
+### Kontroll pärast avaldamist (#29)
+
+Avaldamine on käsitsi, seega tee pärast iga `vercel deploy --prod`-i avalikul URL-il <https://kellelon.vercel.app> läbi:
+
+1. **Lisa** asi: see tuleb kohe nimekirja ja tuleb teade "Lisatud: …".
+2. Lisa teine asi varasema kuupäevaga: see tuleb **ettepoole** ja näitab õiget päevade arvu.
+3. **Otsi** inimese järgi (suurtähtedega) ja asja järgi: leiab õige asja.
+4. **Tagastatud**: rida kaob ja tuleb "Võta tagasi".
+5. **Võta tagasi**: rida tuleb tagasi ja jääb alles ka pärast lehe värskendamist.
+6. **Teine brauser** (või privaatne aken, ilma küpsisteta): esimese brauseri asju pole näha. See kontrollib, et teisel brauseril on oma sessioon. Ilma küpsiseta ei tehta andmebaasi päringut üldse, RLS-i ennast kontrollivad pgTAP-testid.
+7. Brauseri konsoolis pole vigu.
+8. Märgi testasjad tagastatuks.
+
+| Kuupäev | Versioon | Kes | Seade | Tulemus |
+|---|---|---|---|---|
+| 9.12.2026 | `7c76f2d` | Mirko | arvuti brauser | ✅ kõik sammud 1–8 läbitud |
+| | | | telefon, "Lisa avakuvale" (#24) | ⏳ tehakse 10.12 enne esitlust |
+
+Pärast 9.12 kontrolli avaldati veel `0d43557` (#39, "Võta tagasi" aegunud sessiooni korral) ja 10.12 öösel `3544e38` (#41, topeltvajutus). Enne viimast avaldamist rakendati ühises projektis migratsioon `20261209214138_loans_request_id`. Andmebaasis kontrolliti tagasikeeratavas transaktsioonis, et sama võtmega teist rida ei teki. Avaleht vastas pärast avaldamist 200 ja seadistusviga polnud. Sammud 1–8 tuleb selle versiooniga uuesti teha.
+
 ## Avaldamine (Vercel)
 
 Rakendus on Verceli projektis `kellelon`, avalik URL on <https://kellelon.vercel.app>.
 
 - Keskkonnamuutujad `NEXT_PUBLIC_SUPABASE_URL` ja `NEXT_PUBLIC_SUPABASE_ANON_KEY` on Vercelis seatud nii Production kui ka Preview jaoks. Kasutusel on ainult publishable võti. `service_role` võtit rakendus ei kasuta ja see ei ole Vercelis.
 - Vercel pole GitHubiga ühendatud: kursuse organisatsioonis pole Verceli GitHubi rakendust ja selle lubamiseks on vaja admin-õigust. Seepärast avaldatakse käsitsi.
-- **`main`-i avaldatakse alles pärast #5 mergimist.** Enne seda kasutab `actions.ts` mälus hoitavat mocki, mis on kõigile külastajatele ühine: avalikus URL-is näeksid kõik üksteise laenajate nimesid.
+- **Uus migratsioon enne avaldamist:** kui `main`-is on uus fail `supabase/migrations/`-is, rakenda see enne avaldamist ühises projektis (`npx supabase db push`). Muidu kasutab uus kood veergu, mida andmebaasis veel pole, ja nt lisamine ebaõnnestub. Kontroll: `npx supabase migration list`.
+- Tootmises ei kasutata kunagi mocki (#26). Kui Supabase'i muutujad build'i ajal puuduvad, näitab rakendus viga.
 - Avaldab projekti omanik (Maiko), sest `vercel deploy` töötab ainult masinas, mis on Verceli projektiga lingitud. Teises masinas tuleb enne käivitada `npx vercel link --project kellelon` (vaja on ligipääsu Verceli projektile).
 - Avaldamise sammud:
   ```bash
   git checkout main && git pull
   git status            # peab olema puhas: ilma kohalike muudatuste ja jälgimata failideta
+  npx supabase migration list   # kas kõik migratsioonid on ühises projektis rakendatud
   npx vercel deploy --prod
   ```
-  Pärast avaldamist kontrolli avalikku URL-i (vt #29).
+  Pärast avaldamist tee läbi "Kontroll pärast avaldamist" (jaotises "Testid").
 
 ## Töövoog
 
@@ -99,7 +154,9 @@ Täpsemad reeglid on failis [AGENTS.md](AGENTS.md).
 
 Kontosid ja registreerimist pole, sest lisamine peab võtma paar sekundit (#4). Esimesel lisamisel saab seade **anonüümse Supabase'i kasutaja**, mille sessioon hoitakse brauseri küpsistes. Iga brauser on eraldi kasutaja ja näeb ainult oma asju (RLS).
 
-- **Piirang:** kui brauser kustutab küpsised (või avad rakenduse teises brauseris või seadmes), pole varem lisatud asjad enam nähtavad.
+- **Piirang:** kui brauser kustutab küpsised (või avad rakenduse teises brauseris või seadmes), pole varem lisatud asjad enam nähtavad. Avalehe lõpus on kasutajale selle kohta märge (#30).
+  - iPhone'is võib avakuvale lisatud rakendusel (manifest, #24) olla Safarist eraldi küpsised. Lisa rakendus avakuvale **enne** esimest kasutamist ja kasuta seda sealt.
+  - **Järgmine samm (pole tehtud):** konto või muu viis anonüümne kasutaja püsivaks teha, et asjad oleks näha ka teises seadmes. Praegu jäi see välja, sest see oleks suur uus funktsioon (SPEC p 9) ja registreerimine teeks esimese lisamise aeglasemaks.
 - Anonüümseid sisselogimisi on Supabase'is vaikimisi kuni 30 tunnis ühe IP kohta. Kui palju inimesi proovib korraga sama võrgu (nt kooli Wi-Fi) kaudu, võib piir täis saada. Vajadusel tõsta seda Dashboardis (Authentication → Rate Limits).
 - Arenduses ilma `.env.local`-ita (Supabase seadistamata) töötab rakendus mälus hoitava mockiga. Andmed on kõigile ühised ja kaovad serveri taaskäivitamisel. Tootmises (`next start`, Vercel) mocki ei kasutata, seal peavad muutujad olemas olema.
 

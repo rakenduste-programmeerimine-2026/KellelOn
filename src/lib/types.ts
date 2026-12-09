@@ -16,4 +16,6 @@ export type LoanInput = {
   item: string;
   borrower: string;
   lentOn?: string; // puudub või tühi = täna
+  // #27: ühe lisamise võti (uuid). Sama võtmega kordus ei loo teist rida, vaid tagastab olemasoleva.
+  requestId?: string;
 };
