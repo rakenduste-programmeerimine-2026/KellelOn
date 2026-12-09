@@ -20,6 +20,8 @@ function body(name: string): string {
 test("andmehoidla valitakse dataBackend() järgi", () => {
   assert.match(source, /backend:\s*dataBackend\(\)/);
   assert.match(source, /return runAction\(/);
+  // redirect()/notFound() ei tohi runAction'i catch'i kinni jääda
+  assert.match(source, /rethrow:\s*unstable_rethrow/);
 });
 
 test("mock luuakse ainult getMock-is, mitte mooduli laadimisel", () => {

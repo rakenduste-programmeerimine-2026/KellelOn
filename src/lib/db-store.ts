@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Loan, Result } from "./types.ts";
 import { isValidLoanId, validateLoanInput } from "./validate.ts";
 import { NOT_FOUND } from "./mock-store.ts";
-import { getOrCreateUserId, getUserId } from "./supabase/session.ts";
+import { getOrCreateUserId, getUserId, SESSION_EXPIRED } from "./supabase/session.ts";
 import { DB_ERROR } from "./run-action.ts";
 
 export { DB_ERROR };
@@ -89,7 +89,8 @@ async function setReturned(
   if (!isValidLoanId(id)) return { ok: false, error: NOT_FOUND };
   const user = await getUserId(supabase.auth);
   if (!user.ok) return user;
-  if (!user.data) return { ok: false, error: NOT_FOUND };
+  // Sessiooni pole: nimekiri on vana (nt küpsis kustutati). "Asja ei leitud" oleks eksitav.
+  if (!user.data) return { ok: false, error: SESSION_EXPIRED };
 
   const base = supabase
     .from("loans")

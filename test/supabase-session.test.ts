@@ -1,7 +1,12 @@
 // #4: Supabase'i seaded ja anonüümne sessioon.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import {
+  AuthApiError,
+  AuthInvalidJwtError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+} from "@supabase/supabase-js";
 import { dataBackend, readSupabaseEnv } from "../src/lib/supabase/env.ts";
 import {
   getOrCreateUserId,
@@ -121,3 +126,38 @@ test("getOrCreateUserId: ebaõnnestumisel eestikeelne viga ilma tehniliste detai
   const r = await getOrCreateUserId(auth);
   assert.deepEqual(r, { ok: false, error: SESSION_ERROR });
 });
+
+// Mirko ülevaatus (PR #36): ainult kindlad "sessiooni pole" vead tohivad viia uue kasutaja loomiseni.
+// Muidu kaotaks kasutaja nt rate limit'i (429) ajal oma asjad.
+const TEMPORARY_ERRORS: [string, Error][] = [
+  ["429 rate limit", new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit")],
+  ["500 serveri viga", new AuthApiError("Internal error", 500, "unexpected_failure")],
+  ["võrguviga", new AuthRetryableFetchError("network", 0)],
+  ["tundmatu viga", new Error("midagi muud")],
+];
+
+for (const [name, error] of TEMPORARY_ERRORS) {
+  test(`getOrCreateUserId: ${name} annab vea, uut kasutajat EI looda`, async (t) => {
+    const log = t.mock.method(console, "error", () => {});
+    const { auth, calls } = fakeAuth({ claimsError: error });
+    assert.deepEqual(await getOrCreateUserId(auth), { ok: false, error: SESSION_ERROR });
+    assert.equal(calls.signIn, 0);
+    assert.equal(log.mock.callCount(), 1);
+  });
+}
+
+const SESSION_GONE: [string, Error][] = [
+  ["sessioon puudub", new AuthSessionMissingError()],
+  ["refresh token kasutatud", new AuthApiError("Already used", 400, "refresh_token_already_used")],
+  ["sessiooni pole serveris", new AuthApiError("Session not found", 403, "session_not_found")],
+  ["kasutaja kustutatud", new AuthApiError("User not found", 404, "user_not_found")],
+  ["vigane JWT", new AuthApiError("Bad JWT", 403, "bad_jwt")],
+  ["vale allkirjaga JWT", new AuthInvalidJwtError("Invalid JWT signature")],
+];
+
+for (const [name, error] of SESSION_GONE) {
+  test(`getUserId: ${name} tähendab "sessiooni pole"`, async () => {
+    const { auth } = fakeAuth({ claimsError: error });
+    assert.deepEqual(await getUserId(auth), { ok: true, data: null });
+  });
+}

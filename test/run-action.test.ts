@@ -80,3 +80,28 @@ test("andmebaasi erind: kasutajale üldine teade, tehniline põhjus ainult logis
   assert.doesNotMatch(JSON.stringify(r), /ECONNRESET|10\.0\.0\.1/);
   assert.equal(log.mock.callCount(), 1);
 });
+
+test("Next'i juhtvoo erind (redirect jms) läheb catch'ist läbi", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const nextError = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/" });
+  const rethrow = (e: unknown) => {
+    if (e === nextError) throw e;
+  };
+  const base = {
+    name: "test",
+    getMock: () => "mock-store",
+    viaMock: () => ({ ok: true as const, data: "mockist" }),
+    rethrow,
+  };
+  await assert.rejects(
+    runAction({ ...base, backend: "supabase", getClient: async () => ({}), viaDb: async () => { throw nextError; } }),
+    nextError,
+  );
+  await assert.rejects(
+    runAction({ ...base, backend: "supabase", getClient: async () => { throw nextError; }, viaDb: async () => ({ ok: true as const, data: "x" }) }),
+    nextError,
+  );
+  // Tavaline erind jääb ikka kinni.
+  const r = await runAction({ ...base, backend: "supabase", getClient: async () => ({}), viaDb: async () => { throw new Error("võrk"); } });
+  assert.deepEqual(r, { ok: false, error: DB_ERROR });
+});
