@@ -1,0 +1,298 @@
+.page {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  /* All on ruumi "Võta tagasi" teatele, et see viimast rida ei kataks. */
+  padding: 20px 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subtitle,
+.muted {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.cardTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 16px fondiga ei suumi iPhone sisestusväljale vajutades. */
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.formRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.primaryButton {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 10px 20px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.primaryButton:hover {
+  background: var(--accent-hover);
+}
+
+.primaryButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9375rem;
+}
+
+.status {
+  color: var(--success);
+  font-size: 0.9375rem;
+}
+
+/* Tühi teadete ala jääb DOM-i (aria-live), aga ei tekita vormi alla lisavahet. */
+.status:empty {
+  margin-top: -12px;
+}
+
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.listHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.list {
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.borrower {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.days {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Piisavalt suur sõrmele, aga teisejärguline, et seda kogemata ei vajutataks. */
+.returnButton {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.returnButton:hover {
+  border-color: var(--muted);
+}
+
+.returnButton:focus-visible,
+.snackbarButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.returnButton:disabled,
+.snackbarButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* "Võta tagasi" teade ekraani all, pöidla ulatuses. */
+.snackbarSlot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.snackbar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 448px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  color: var(--snackbar-fg);
+  background: var(--snackbar-bg);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+/* Kuni 2 rida, et pika nimega teade ei kataks viimast rida. */
+.snackbarText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.snackbarButton {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--snackbar-action);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.daysLong {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+.empty .primaryButton {
+  margin-top: 16px;
+}
+
+/* Laadimisvaade (#25): sama kõrge kui lisamisvormi kaart, et sisu tulles leht ei hüppaks. */
+.loadingCard {
+  min-height: 294px;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.emptyTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}

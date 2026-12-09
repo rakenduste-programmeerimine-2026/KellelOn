@@ -40,6 +40,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Mitte staatilistel failidel ja piltidel.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Mitte staatilistel failidel, piltidel ega manifestil (#24).
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };
