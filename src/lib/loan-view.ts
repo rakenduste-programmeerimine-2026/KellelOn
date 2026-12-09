@@ -1,7 +1,7 @@
 // Nimekirja vaate puhas loogika (#6): kui kaua väljas ja otsing.
 // Relatiivsed impordid .ts laiendiga, et `npm test` saaks seda otse Node'is jooksutada.
 
-import type { Loan } from "./types.ts";
+import type { Loan, Result } from "./types.ts";
 import { isValidDateString } from "./dates.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -55,6 +55,24 @@ export function filterLoans<T extends Pick<Loan, "item" | "borrower">>(
   return loans.filter(
     (l) => normalize(l.item).includes(q) || normalize(l.borrower).includes(q),
   );
+}
+
+/**
+ * "Võta tagasi" (#8): käivitab tagasivõtmise ja ütleb, mis veaga see ebaõnnestus (null = õnnestus).
+ * Vea korral peab vaade nupu tagasi tooma, muidu kaoks kogemata tagastatud asi nimekirjast
+ * jäädavalt. Viga võib tulla nii Result-ina (päris backend #5 tagastab andmebaasi- ja
+ * sessioonivead nii) kui ka erindina (võrk katkes), seega arvestatakse mõlemat.
+ */
+export async function undoFailure(
+  undo: () => Promise<Result<unknown>>,
+  networkError: string,
+): Promise<string | null> {
+  try {
+    const result = await undo();
+    return result.ok ? null : result.error;
+  } catch {
+    return networkError;
+  }
 }
 
 /** Varem kasutatud nimed lisamisvormi soovitusteks, igaüks üks kord. */
